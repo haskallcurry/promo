@@ -81,11 +81,13 @@ For example, `><#+---#++` on input 6 executes procedure 1's prefix `--` three ti
 2. **Closed-form affine unwind.** A procedure that decrements by 1, recurses, and adds *m* ≥ 0 computes multiplication by *m* on nonnegative inputs (with zero skipping the call). A suffix built from such calls and nonnegative scalar additions acts as *F*(*x*) = *ax* + *b* on nonnegative integers, so *k* unwinds evaluate *F*ᵏ(*x*) = *a*ᵏ*x* + *b*(1 + *a* + … + *a*ᵏ⁻¹) via fast integer exponentiation (handling *a* = 0 and *a* = 1 directly). Other calls, writes to neighboring cells, or unproved signs fall back to standard execution.
 3. **Dynamic reentry detection.** When a procedure begins with a straight-line block that moves left by the exact offset of its following dynamic call, preserves the selector cell naming that same procedure, and sees a nonzero guard, every recursive entry begins at the same head. Only the block's fixed increment *d* at that head changes the guard. If the resulting arithmetic progression never hits zero, divergence is proved immediately—for example, `+<@` is proved divergent in two dispatches, whereas `><+<@` on input −3 reaches zero and executes all three scheduled return moves.
 
-### The length-21 Busy Beaver witness
+### A length-21 Busy Beaver witness
 
 The 21-symbol iPromo witness `++#+#+#+--#+#@+--#@++` illustrates the affine unwind rule: procedure 2 doubles a nonnegative argument, and on a positive argument *x*, procedure 1 descends to zero and applies *y* ↦ 2*y* + 2 exactly *x* times, yielding 2ˣ⁺¹ − 2 from zero. Procedure 0 calls procedure 1 on 2, then 6 + 1 = 7, then 254 + 1 = 255, halting with **2²⁵⁶ − 2**. The Python evaluator completes it in 9 dispatches, and [Promo/Bounds.lean](lean/Promo/Bounds.lean) gives a machine-checked proof of `iBB(21) ≥ 2²⁵⁶ − 2`.
 
+An 18-symbol word also produces this integer. The [current bounds](bounds/README.md) use different programs with much larger outputs at both lengths. The Lean proofs calculate their effects symbolically.
+
 ## Verification and conformance
 
-- **Python test suite:** `python3 -m unittest -v` tests decoding, signed arithmetic, step budgets, recursion shortcuts, dynamic returns, the length-21 witness, the `factorial`/`collatz`/`prime` fixtures, and the register-machine translation. The optimizing evaluator was also cross-checked against an independent small-step evaluator on all 9,331 words of length at most 5.
+- **Python test suite:** `python3 -m unittest -v` tests decoding, signed arithmetic, step budgets, recursion shortcuts, dynamic returns, the length-15, length-16 and length-21 witnesses, small instances of the larger constructions, the `factorial`/`collatz`/`prime` fixtures, and the register-machine translation. The optimizing evaluator was also cross-checked against an independent small-step evaluator on all 9,331 words of length at most 5.
 - **Lean 4 formalization:** [lean/](lean/) formalizes the exact small-step semantics, proves `runSmallStep_sound` for the executable `promo-lean` evaluator, and machine-checks the Busy Beaver bounds, Kolmogorov bounds, sample fixture evaluations, and Turing completeness.

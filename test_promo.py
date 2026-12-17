@@ -59,6 +59,25 @@ class PromoTests(unittest.TestCase):
         self.assertEqual(len(witness), 21)
         self.assertEqual(run(witness, limit=12).output, 2**256 - 2)
 
+    def test_selector_witnesses(self):
+        for length, word, output in (
+            (15, "#++#+--<@+>#+++", 1092),
+            (16, "+#+#+--#+++<+@->", 265716),
+        ):
+            with self.subTest(length=length):
+                self.assertEqual(len(word), length)
+                self.assertFalse(decode(word).x_mode)
+                self.assertEqual(run(word, limit=410_000).output, output)
+
+    def test_small_cascade(self):
+        # With two trailing pluses the length-17 construction is small enough to run.
+        self.assertEqual(run(">+<@+@@+--#<#>++", limit=2000).output, 2**9)
+
+    def test_small_hyper_response(self):
+        # A single call with (x, y) = (1, 1) gives (g(1), g(2 * g(1))).
+        result = run("+>+<#>+-->#<#++<+@->", limit=8000)
+        self.assertEqual((result.output, result.tape), (1020, {0: 4, 1: 1020}))
+
     def test_fixture_factorial(self):
         source = (FIXTURES_DIR / "factorial.promo").read_text(encoding="utf-8").strip()
         prog = decode(source)
