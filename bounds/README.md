@@ -2,7 +2,7 @@
 
 For a fixed length $n$, $iBB(n)$ is the largest output of a halting iPromo word of **exactly** $n$ retained symbols. See the [language specification](../PROMO.md) for the alphabet, guards, and scheduled head moves.
 
-[Promo.Bounds](../lean/Promo/Bounds.lean) certifies an exact output for every witness in [busy-beaver.tsv](busy-beaver.tsv). Each row establishes a lower bound $iBB(n) \ge z$ (and a matching Kolmogorov upper bound $K_i(z) \le n$); whether a different word of the same length can do better remains open for $n \ge 11$.
+[Promo.Bounds](../lean/Promo/Bounds.lean) certifies an exact output for every witness in [busy-beaver.tsv](busy-beaver.tsv). Every row gives a lower bound. [Promo.Exact](../lean/Promo/Exact.lean) also rules out all larger outputs through length **9**, proving $iBB(n)=n$ there. A witness alone leaves open whether a different word of the same length can do better.
 
 ## Certified Busy Beaver witnesses (`n = 0..22`)
 
@@ -26,6 +26,20 @@ Starting at length 18, the certified witness outputs far more than a million dec
 | 22 | $R(2^{126}-3,R(124,R(5,R(1,2))))$ | `>+<@#+#>+-->#<#++<+@->` | jawn |
 
 The `witness` and `credit` columns in [busy-beaver.tsv](busy-beaver.tsv) record each program and its contributor (`alco` or `jawn`). The `reported_output` column stores decimal integers through length 17; starting at length 18 it uses exact symbolic expressions with `^` for exponentiation, exact integer division `/`, and the recurrence $R$ defined below (even the length-18 output has roughly $4.04 \times 10^{153}$ decimal digits).
+
+## Proving an exact value
+
+The theorem `Promo.Exact.iBB_eq_of_length_le_nine` proves both existence and maximality. It quantifies over all source strings using the retained length and the original [small-step semantics](../lean/Promo/Semantics.lean). Run `cd lean && LEAN_NUM_THREADS=1 lake build Promo.Exact` to check the exhaustive proofs separately.
+
+The upper-bound proof first separates single-procedure words from words containing a procedure separator. Both searches can discard whole families before simulating a candidate.
+
+- **Remove redundant code.** Missing static targets can be dropped from the decoded instructions. Cancel adjacent opposite moves and opposite additions. Two dynamic calls made adjacent by cancellation still cost at least two intervening source symbols. In a single procedure, negating all additions negates the output, so checking an absolute bound covers both signs.
+- **Skip whole families.** When no call can activate, each cell gains at most the number of additions. An entry body with no active call rules out every choice of secondary procedures. A proof that a prefix reenters itself before reaching its end rules out every extension of that decoded prefix.
+- **Bound recursive bodies directly.** A single body with one dynamic call and otherwise only unit moves and writes has absolute output at most $\max(n,1+\lfloor (n-1)^2/8\rfloor)$ at positive cost $n$ whenever it halts. [UpperSingleCall.lean](../lean/Promo/UpperSingleCall.lean) bounds the writes on descent and return. This gives bounds of 9, 11 and 13 at costs 9, 10 and 11.
+- **Check which cells a call can change.** [UpperGeometry.lean](../lean/Promo/UpperGeometry.lean) checks both tape orientations. If all nested writes must miss the final cell, only the entry body's own additions can contribute to the output.
+- **Check the remaining executions.** [SmallUpper.lean](../lean/Promo/SmallUpper.lean) proves finite runs correct and certifies repeated execution with stable call tests, including repeats translated along the tape. Reaching a step limit leaves the case unresolved. Every case must have a proof before the universal upper bound can be derived.
+
+[UpperMultiReflect.lean](../lean/Promo/UpperMultiReflect.lean) splits the finite checks into small declarations that Lean's kernel can verify separately.
 
 ## How the programs work
 

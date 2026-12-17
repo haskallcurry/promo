@@ -40,6 +40,7 @@ The [lean/](lean/) directory provides a self-contained Lean 4 formalization of P
 - **[Promo/Evaluator.lean](lean/Promo/Evaluator.lean)** & **[Main.lean](lean/Main.lean)** — Executable sparse-tape evaluator, its soundness proof (`runSmallStep_sound`), and the `promo-lean` CLI.
 - **[Promo/Bounds.lean](lean/Promo/Bounds.lean)** — Machine-checked exact halting witnesses for all 23 rows (`n = 0..22`) of [bounds/busy-beaver.tsv](bounds/busy-beaver.tsv), built on [SmallRecords.lean](lean/Promo/SmallRecords.lean), [Selector.lean](lean/Promo/Selector.lean), [Cascade.lean](lean/Promo/Cascade.lean), [Towers.lean](lean/Promo/Towers.lean), [Hyper.lean](lean/Promo/Hyper.lean), and [HyperGrowth.lean](lean/Promo/HyperGrowth.lean).
 - **[Promo/Towers.lean](lean/Promo/Towers.lean)** & **[Promo/HyperGrowth.lean](lean/Promo/HyperGrowth.lean)** — Symbolic lower-bound proofs for the largest outputs, including $iBB(n) \ge 10^{1\,000\,000}$ for all $n \ge 18$ and power towers of twos of heights $8$, $67$, and $2^{126}+132$ at lengths 20, 21, and 22.
+- **[Promo/Exact.lean](lean/Promo/Exact.lean)** — Exact Busy Beaver values for lengths 0 through 9. The proof pairs a witness at each length with an upper bound on every halting iPromo word of that length.
 - **[Promo/Kolmogorov.lean](lean/Promo/Kolmogorov.lean)** — Machine-checked description-length bounds (`Kᵢ(z) ≤ n`) for all Busy Beaver witnesses, a verified balanced-Horner encoder for all `z ∈ ℕ`, and the uniform bound **`Kᵢ(z) ≤ 25` for every `0 ≤ z ≤ 10,000`**; [bounds/kolmogorov.tsv](bounds/kolmogorov.tsv) lists a verified witness for every integer in that range.
 - **[Promo/RegisterMachine.lean](lean/Promo/RegisterMachine.lean)** — Shepherdson–Sturgis register machines (`RMProg`), the six-symbol compiler (`translate`) matching [register_translation.py](register_translation.py), the signed-integer wrapper (`translateSigned`) over the canonical `ℤ ↔ ℕ` bijection, and halting/divergence equivalences (`translate_halts_iff`, `translate_diverges_iff`, `translateSigned_halts_iff`, `translateSigned_diverges_iff`).
 - **[Promo/Partrec.lean](lean/Promo/Partrec.lean)** — Kleene partial recursive functions (`PartrecCode`, `PartrecEval`) compiled to register machines and then six-symbol `xPromo`, proving Turing completeness over both `ℕ` (`promo_turing_complete_nat`) and signed `ℤ` (`promo_turing_complete_int`).
@@ -51,6 +52,8 @@ Build and run the Lean 4 project:
 cd lean && lake build
 echo '><#+--#++' | ./.lake/build/bin/promo-lean --input 7
 ```
+
+The exhaustive proofs are a separate target. Run `cd lean && LEAN_NUM_THREADS=1 lake build Promo.Exact` from the project root to verify them. Setting one worker limits concurrent memory use during the search.
 
 ## Example fixtures
 
