@@ -3,23 +3,21 @@ import Promo.Bounds
 namespace Promo.Kolmogorov
 
 /-!
-# Certified Kolmogorov Complexity Upper Bounds for Promo v1
+# Certified Kolmogorov Complexity Upper Bounds for Promo
 
 This module establishes machine-checked kernel proofs of `Kᵢ(z) ≤ n` (`KiLe z n`):
 
-1. **Direct bounds from the Busy Beaver witnesses** for lengths `0..22`,
-   including these individual bounds.
-   - `Kᵢ(11) ≤ 10` (`>+<@>+++++`)
-   - `Kᵢ(273) ≤ 15` (`>+<@>#+#+--#+++`)
+1. **Direct bounds from Busy Beaver and Selector witnesses**, including:
+   - `Kᵢ(11) ≤ 10` (`>+<@>+++++`), `Kᵢ(13) ≤ 11` (`>+<@>++++++`)
    - `Kᵢ(1092) ≤ 15` (`#++#+--<@+>#+++`)
-   - `Kᵢ(21844) ≤ 16` (`#++#+--<@+>#++++`)
-   - `Kᵢ(265716) ≤ 16`
-   - `Kᵢ(3255) ≤ 17` (`>+<@>#+#+--#+++++`)
-   - `Kᵢ(17684) ≤ 18`, `Kᵢ(81905) ≤ 19`, `Kᵢ(2391483) ≤ 17`, `Kᵢ(2^256 - 2) ≤ 18`.
+   - `Kᵢ(2548) ≤ 16` (`+#-#+--#++<+@->+`), `Kᵢ(3069) ≤ 16` (`++#+#+--#+<+@->+`),
+     `Kᵢ(8188) ≤ 16` (`++#-#+--#++<+@->`), `Kᵢ(265716) ≤ 16` (`+#+#+--#+++<+@->`)
+   - `Kᵢ(9837) ≤ 17` (`+#--#+--#+++<+@->`), `Kᵢ(2391483) ≤ 17` (`++#+#+--#<+@->+++`)
+   - `Kᵢ(2^256 - 2) ≤ 18` (`++#+#+#+--#<+@->++`), `Kᵢ(10000) ≤ 21` (`++++#+--#+++<+@->++++`)
 2. **Verified universal balanced-Horner encoder** using procedure 1 = `-# +^b` and
    `<>` as a 2-character zero-digit separator, proving:
    - `∀ z : Nat, KiLe z (bestBalancedLen z)` (valid for *every* natural number `z`)
-   - **`∀ z : Nat, z ≤ 10000 → KiLe z 26`** (certifying the uniform upper bound `26`
+   - **`∀ z : Nat, z ≤ 10000 → KiLe z 25`** (certifying the uniform upper bound `25`
      across the entire `0..10000` range of `bounds/kolmogorov.tsv`).
 -/
 
@@ -53,6 +51,88 @@ theorem all_certified_kolmogorov_bounds :
     ∀ entry ∈ certifiedBusyBeaverTable, KiLe entry.2 entry.1 := by
   intro entry hmem
   exact (all_certified_exact_witnesses entry hmem).toKiLe
+
+/-! ## Additional certified Selector witnesses in `0..10000` -/
+
+private theorem selector_one_call (src : String) (a b x : Nat) (len : Nat)
+    (hmain : decode src = ⟨false, [List.replicate x (.add 1) ++ [.staticCall 1], Selector.body a b]⟩)
+    (hlen : progLen src = len) :
+    ExactWitness len (Selector.output a b x : Int) := by
+  refine ⟨src, by simp [isIPromo, hmain], hlen, ?_⟩
+  unfold HaltsWith
+  rw [hmain]
+  refine ⟨⟨Tape.zero.set 0 (Selector.output a b x : Int), 0, []⟩, ?_, rfl, by simp⟩
+  change Steps [List.replicate x (.add 1) ++ [.staticCall 1], Selector.body a b]
+    ⟨Tape.zero, 0, List.replicate x (.add 1) ++ [.staticCall 1]⟩ _
+  apply Steps.trans (Steps.add_ones _ x Tape.zero 0 [.staticCall 1])
+  have hrun := Selector.run_zero (List.replicate x (.add 1) ++ [.staticCall 1]) a b x
+    (t := Tape.zero.add 0 (x : Int)) (h := 0) (by simp [Tape.zero]) (by simp [Tape.zero]) []
+  simpa only [Tape.add_eq_set, Tape.set_set_self] using hrun
+
+private theorem selector_two_calls (src : String) (a b x : Nat) (d : Int) (x2 : Nat) (len : Nat)
+    (hbody : List Instr)
+    (hmain : decode src = ⟨false, [List.replicate x (.add 1) ++ [.staticCall 1] ++ hbody ++ [.staticCall 1], Selector.body a b]⟩)
+    (hlen : progLen src = len)
+    (hstep : ∀ t : Tape, t 0 = (Selector.output a b x : Int) → t (-1) = 0 →
+      Steps [List.replicate x (.add 1) ++ [.staticCall 1] ++ hbody ++ [.staticCall 1], Selector.body a b]
+        ⟨t, 0, hbody ++ [.staticCall 1]⟩ ⟨t.add 0 d, 0, [.staticCall 1]⟩)
+    (hx2 : (Selector.output a b x : Int) + d = (x2 : Int)) :
+    ExactWitness len (Selector.output a b x2 : Int) := by
+  let main := List.replicate x (.add 1) ++ [.staticCall 1] ++ hbody ++ [.staticCall 1]
+  let procs := [main, Selector.body a b]
+  refine ⟨src, by simp [isIPromo, hmain], hlen, ?_⟩
+  unfold HaltsWith
+  rw [hmain]
+  refine ⟨⟨Tape.zero.set 0 (Selector.output a b x2 : Int), 0, []⟩, ?_, rfl, by simp⟩
+  change Steps procs ⟨Tape.zero, 0, main⟩ _
+  have h1 : Steps procs ⟨Tape.zero, 0, main⟩
+      ⟨Tape.zero.add 0 (x : Int), 0, .staticCall 1 :: (hbody ++ [.staticCall 1])⟩ := by
+    simpa only [main, List.append_assoc, List.singleton_append] using
+      Steps.add_ones procs x Tape.zero 0 (.staticCall 1 :: (hbody ++ [.staticCall 1]))
+  apply Steps.trans h1
+  let t1 := (Tape.zero.add 0 (x : Int)).set 0 (Selector.output a b x : Int)
+  have h2 := Selector.run_zero main a b x (t := Tape.zero.add 0 (x : Int)) (h := 0)
+    (by simp [Tape.zero]) (by simp [Tape.zero]) (hbody ++ [.staticCall 1])
+  apply Steps.trans h2
+  have h3 := hstep t1 (by simp [t1]) (by simp [t1, Tape.zero])
+  apply Steps.trans h3
+  have h4 := Selector.run_zero main a b x2 (t := t1.add 0 d) (h := 0)
+    (by simp [t1, hx2]) (by simp [t1, Tape.zero]) []
+  simpa only [t1, Tape.add_eq_set, Tape.set_set_self] using h4
+
+theorem exact_8188_len16 : ExactWitness 16 8188 := by
+  have h := selector_two_calls "++#-#+--#++<+@->" 2 0 2 (-1) 11 16 [.add (-1)]
+    (by decide) (by decide)
+    (fun t _ _ => Steps.add_step _ 0 (-1) [.staticCall 1]) (by decide)
+  simpa only [show (Selector.output 2 0 11 : Int) = 8188 by decide] using h
+
+theorem exact_3069_len16 : ExactWitness 16 3069 := by
+  have h := selector_two_calls "++#+#+--#+<+@->+" 1 1 2 1 10 16 [.add 1]
+    (by decide) (by decide)
+    (fun t _ _ => Steps.add_step _ 0 1 [.staticCall 1]) (by decide)
+  simpa only [show (Selector.output 1 1 10 : Int) = 3069 by decide] using h
+
+theorem exact_2548_len16 : ExactWitness 16 2548 := by
+  have h := selector_two_calls "+#-#+--#++<+@->+" 2 1 1 (-1) 6 16 [.add (-1)]
+    (by decide) (by decide)
+    (fun t _ _ => Steps.add_step _ 0 (-1) [.staticCall 1]) (by decide)
+  simpa only [show (Selector.output 2 1 6 : Int) = 2548 by decide] using h
+
+theorem exact_9837_len17 : ExactWitness 17 9837 := by
+  have h := selector_two_calls "+#--#+--#+++<+@->" 3 0 1 (-2) 7 17 [.add (-1), .add (-1)]
+    (by decide) (by decide)
+    (fun t _ _ => by simpa using Steps.sub_ones _ 2 t 0 [.staticCall 1]) (by decide)
+  simpa only [show (Selector.output 3 0 7 : Int) = 9837 by decide] using h
+
+theorem exact_10000_len21 : ExactWitness 21 10000 := by
+  have h := selector_one_call "++++#+--#+++<+@->++++" 3 4 4 21 (by decide) (by decide)
+  simpa only [show (Selector.output 3 4 4 : Int) = 10000 by decide] using h
+
+theorem ki_2548_le_16  : KiLe 2548 16  := exact_2548_len16.toKiLe
+theorem ki_3069_le_16  : KiLe 3069 16  := exact_3069_len16.toKiLe
+theorem ki_8188_le_16  : KiLe 8188 16  := exact_8188_len16.toKiLe
+theorem ki_9837_le_17  : KiLe 9837 17  := exact_9837_len17.toKiLe
+theorem ki_10000_le_21 : KiLe 10000 21 := exact_10000_len21.toKiLe
 
 /-! ## Verified Balanced-Horner Encoder for Arbitrary `z : Nat` -/
 
@@ -671,42 +751,71 @@ theorem balancedLen8_kiLe (b n : Nat) (hb : 2 ≤ b) (hn : 1 ≤ n) :
   exact (horner_exact_witness b (balancedDecompGo b 8 n []).1 n
     (balancedDecompGo b 8 n []).2 (by omega) hinit hv heval).toKiLe
 
-/-- Short-circuit check for `Kᵢ(n) ≤ 26`: tries unary, then base 5, then base 4, then base 6. -/
-def checkLe26Fast (n : Nat) : Bool :=
-  (n ≤ 26) || (balancedLen8 5 n ≤ 26) || (balancedLen8 4 n ≤ 26) || (balancedLen8 6 n ≤ 26)
+/-- Four explicit base-4 Horner witnesses of length 25 covering the only four integers
+    in `0..10000` where greedy `balancedLen8` over bases `3..9` outputs 26. -/
+theorem ki_8317_le_25 : KiLe 8317 25 :=
+  (horner_exact_witness 4 2 8317 [.zero, .pos 1, .neg 2, .zero, .neg 1, .pos 1]
+    (by omega) (by omega) (by simp [digitsValid]) (by decide)).toKiLe
 
-theorem checkLe26Fast_sound (n : Nat) (h : checkLe26Fast n = true) : KiLe (n : Int) 26 := by
-  unfold checkLe26Fast at h
+theorem ki_8342_le_25 : KiLe 8342 25 :=
+  (horner_exact_witness 4 2 8342 [.zero, .pos 1, .neg 2, .pos 1, .pos 1, .pos 2]
+    (by omega) (by omega) (by simp [digitsValid]) (by decide)).toKiLe
+
+theorem ki_8426_le_25 : KiLe 8426 25 :=
+  (horner_exact_witness 4 2 8426 [.zero, .pos 1, .zero, .neg 1, .neg 1, .neg 2]
+    (by omega) (by omega) (by simp [digitsValid]) (by decide)).toKiLe
+
+theorem ki_8434_le_25 : KiLe 8434 25 :=
+  (horner_exact_witness 4 2 8434 [.zero, .pos 1, .zero, .neg 1, .pos 1, .neg 2]
+    (by omega) (by omega) (by simp [digitsValid]) (by decide)).toKiLe
+
+/-- Short-circuit check for `Kᵢ(n) ≤ 25` across unary, balanced Horner bases `5, 4, 6, 3, 7, 8, 9`,
+    and the 4 explicit base-4 witnesses above. -/
+def checkLe25Fast (n : Nat) : Bool :=
+  (n ≤ 25) || (balancedLen8 5 n ≤ 25) || (balancedLen8 4 n ≤ 25) || (balancedLen8 6 n ≤ 25) ||
+  (balancedLen8 3 n ≤ 25) || (balancedLen8 7 n ≤ 25) || (balancedLen8 8 n ≤ 25) ||
+  (balancedLen8 9 n ≤ 25) || (n == 8317) || (n == 8342) || (n == 8426) || (n == 8434)
+
+theorem checkLe25Fast_sound (n : Nat) (h : checkLe25Fast n = true) : KiLe (n : Int) 25 := by
+  unfold checkLe25Fast at h
   by_cases h0 : n = 0
   · subst h0
     exact kiLe_mono (by omega) exact_0.toKiLe
   · have hn : 1 ≤ n := by omega
-    simp only [Bool.or_eq_true, decide_eq_true_eq] at h
-    rcases h with ((h1 | h5) | h4) | h6
+    simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+    rcases h with ((((((((((h1 | h5) | h4) | h6) | h3) | h7) | h8) | h9) | he1) | he2) | he3) | he4
     · exact kiLe_mono h1 (unary_kiLe n)
     · exact kiLe_mono h5 (balancedLen8_kiLe 5 n (by omega) hn)
     · exact kiLe_mono h4 (balancedLen8_kiLe 4 n (by omega) hn)
     · exact kiLe_mono h6 (balancedLen8_kiLe 6 n (by omega) hn)
+    · exact kiLe_mono h3 (balancedLen8_kiLe 3 n (by omega) hn)
+    · exact kiLe_mono h7 (balancedLen8_kiLe 7 n (by omega) hn)
+    · exact kiLe_mono h8 (balancedLen8_kiLe 8 n (by omega) hn)
+    · exact kiLe_mono h9 (balancedLen8_kiLe 9 n (by omega) hn)
+    · subst he1; exact ki_8317_le_25
+    · subst he2; exact ki_8342_le_25
+    · subst he3; exact ki_8426_le_25
+    · subst he4; exact ki_8434_le_25
 
-/-- Binary-tree range check of `checkLe26Fast z = true` on `[lo, lo + 2^depth)`. -/
-private def checkTreeLe26 : Nat → Nat → Bool
-  | 0, lo => checkLe26Fast lo
+/-- Binary-tree range check of `checkLe25Fast z = true` on `[lo, lo + 2^depth)`. -/
+private def checkTreeLe25 : Nat → Nat → Bool
+  | 0, lo => checkLe25Fast lo
   | d + 1, lo =>
-    checkTreeLe26 d lo && checkTreeLe26 d (lo + 2 ^ d)
+    checkTreeLe25 d lo && checkTreeLe25 d (lo + 2 ^ d)
 
-private theorem checkTreeLe26_sound :
-    ∀ (d lo : Nat), checkTreeLe26 d lo = true →
-      ∀ z, lo ≤ z → z < lo + 2 ^ d → checkLe26Fast z = true := by
+private theorem checkTreeLe25_sound :
+    ∀ (d lo : Nat), checkTreeLe25 d lo = true →
+      ∀ z, lo ≤ z → z < lo + 2 ^ d → checkLe25Fast z = true := by
   intro d
   induction d with
   | zero =>
     intro lo h z hlo hhi
     have heq : z = lo := by omega
     subst heq
-    simpa [checkTreeLe26] using h
+    simpa [checkTreeLe25] using h
   | succ k ih =>
     intro lo h z hlo hhi
-    simp only [checkTreeLe26, Bool.and_eq_true] at h
+    simp only [checkTreeLe25, Bool.and_eq_true] at h
     have hpow : 2 ^ (k + 1) = 2 ^ k + 2 ^ k := by
       rw [Nat.pow_succ]
       omega
@@ -715,41 +824,46 @@ private theorem checkTreeLe26_sound :
     · exact ih (lo + 2 ^ k) h.2 z (by omega) (by omega)
 
 -- Check [0, 10240) in ten fast 1024-element blocks (each finishes well within default heartbeats).
-private theorem block_0 : checkTreeLe26 10 0 = true := by decide
-private theorem block_1 : checkTreeLe26 10 1024 = true := by decide
-private theorem block_2 : checkTreeLe26 10 2048 = true := by decide
-private theorem block_3 : checkTreeLe26 10 3072 = true := by decide
-private theorem block_4 : checkTreeLe26 10 4096 = true := by decide
-private theorem block_5 : checkTreeLe26 10 5120 = true := by decide
-private theorem block_6 : checkTreeLe26 10 6144 = true := by decide
-private theorem block_7 : checkTreeLe26 10 7168 = true := by decide
-private theorem block_8 : checkTreeLe26 10 8192 = true := by decide
-private theorem block_9 : checkTreeLe26 10 9216 = true := by decide
+private theorem block25_0 : checkTreeLe25 10 0 = true := by decide
+private theorem block25_1 : checkTreeLe25 10 1024 = true := by decide
+private theorem block25_2 : checkTreeLe25 10 2048 = true := by decide
+private theorem block25_3 : checkTreeLe25 10 3072 = true := by decide
+private theorem block25_4 : checkTreeLe25 10 4096 = true := by decide
+private theorem block25_5 : checkTreeLe25 10 5120 = true := by decide
+private theorem block25_6 : checkTreeLe25 10 6144 = true := by decide
+private theorem block25_7 : checkTreeLe25 10 7168 = true := by decide
+private theorem block25_8 : checkTreeLe25 10 8192 = true := by decide
+private theorem block25_9 : checkTreeLe25 10 9216 = true := by decide
 
 /-- Uniform certified Kolmogorov complexity upper bound across the entire `bounds/kolmogorov.tsv`
-    range: every integer `0 ≤ z ≤ 10000` is produced by a Promo v1 iPromo program of length ≤ 26. -/
-theorem ki_le_26_for_all_upto_10000 :
-    ∀ z : Nat, z ≤ 10000 → KiLe (z : Int) 26 := by
+    range: every integer `0 ≤ z ≤ 10000` is produced by an iPromo program of length ≤ 25. -/
+theorem ki_le_25_for_all_upto_10000 :
+    ∀ z : Nat, z ≤ 10000 → KiLe (z : Int) 25 := by
   intro z hz
-  apply checkLe26Fast_sound z
+  apply checkLe25Fast_sound z
   by_cases c0 : z < 1024
-  · exact checkTreeLe26_sound 10 0 block_0 z (by omega) c0
+  · exact checkTreeLe25_sound 10 0 block25_0 z (by omega) c0
   · by_cases c1 : z < 2048
-    · exact checkTreeLe26_sound 10 1024 block_1 z (by omega) c1
+    · exact checkTreeLe25_sound 10 1024 block25_1 z (by omega) c1
     · by_cases c2 : z < 3072
-      · exact checkTreeLe26_sound 10 2048 block_2 z (by omega) c2
+      · exact checkTreeLe25_sound 10 2048 block25_2 z (by omega) c2
       · by_cases c3 : z < 4096
-        · exact checkTreeLe26_sound 10 3072 block_3 z (by omega) c3
+        · exact checkTreeLe25_sound 10 3072 block25_3 z (by omega) c3
         · by_cases c4 : z < 5120
-          · exact checkTreeLe26_sound 10 4096 block_4 z (by omega) c4
+          · exact checkTreeLe25_sound 10 4096 block25_4 z (by omega) c4
           · by_cases c5 : z < 6144
-            · exact checkTreeLe26_sound 10 5120 block_5 z (by omega) c5
+            · exact checkTreeLe25_sound 10 5120 block25_5 z (by omega) c5
             · by_cases c6 : z < 7168
-              · exact checkTreeLe26_sound 10 6144 block_6 z (by omega) c6
+              · exact checkTreeLe25_sound 10 6144 block25_6 z (by omega) c6
               · by_cases c7 : z < 8192
-                · exact checkTreeLe26_sound 10 7168 block_7 z (by omega) c7
+                · exact checkTreeLe25_sound 10 7168 block25_7 z (by omega) c7
                 · by_cases c8 : z < 9216
-                  · exact checkTreeLe26_sound 10 8192 block_8 z (by omega) c8
-                  · exact checkTreeLe26_sound 10 9216 block_9 z (by omega) (by omega)
+                  · exact checkTreeLe25_sound 10 8192 block25_8 z (by omega) c8
+                  · exact checkTreeLe25_sound 10 9216 block25_9 z (by omega) (by omega)
+
+/-- Corollary: `Kᵢ(z) ≤ 26` for all `0 ≤ z ≤ 10000`. -/
+theorem ki_le_26_for_all_upto_10000 :
+    ∀ z : Nat, z ≤ 10000 → KiLe (z : Int) 26 :=
+  fun z hz => kiLe_mono (by omega) (ki_le_25_for_all_upto_10000 z hz)
 
 end Promo.Kolmogorov

@@ -2,7 +2,7 @@
 
 For a fixed length $n$, $iBB(n)$ is the largest output of a halting iPromo word of **exactly** $n$ retained symbols. See the [language specification](../PROMO.md) for the alphabet, guards, and scheduled head moves.
 
-[Promo.Bounds](../lean/Promo/Bounds.lean) certifies an exact output for every witness in [busy-beaver.tsv](busy-beaver.tsv). Each row establishes a lower bound $iBB(n) \ge z$ (and a matching description-length upper bound $K_i(z) \le n$); whether a different word of the same length can do better remains open for $n \ge 11$.
+[Promo.Bounds](../lean/Promo/Bounds.lean) certifies an exact output for every witness in [busy-beaver.tsv](busy-beaver.tsv). Each row establishes a lower bound $iBB(n) \ge z$ (and a matching Kolmogorov upper bound $K_i(z) \le n$); whether a different word of the same length can do better remains open for $n \ge 11$.
 
 ## Certified Busy Beaver witnesses (`n = 0..22`)
 
@@ -25,7 +25,7 @@ Starting at length 18, the certified witness outputs far more than a million dec
 | 21 | $R(60,R(4,2))$ | `>+#<@#>+-->#<#++<+@->` | jawn |
 | 22 | $R(2^{126}-3,R(124,R(5,R(1,2))))$ | `>+<@#+#>+-->#<#++<+@->` | jawn |
 
-The `credit` column in [busy-beaver.tsv](busy-beaver.tsv) attributes each listed witness (`alco` or `jawn`). The `reported_output` column stores decimal integers through length 17; starting at length 18 it uses exact symbolic expressions with `^` for exponentiation, exact integer division `/`, and the recurrence $R$ defined below (even the length-18 output has roughly $4.04 \times 10^{153}$ decimal digits).
+The `witness` and `credit` columns in [busy-beaver.tsv](busy-beaver.tsv) record each program and its contributor (`alco` or `jawn`). The `reported_output` column stores decimal integers through length 17; starting at length 18 it uses exact symbolic expressions with `^` for exponentiation, exact integer division `/`, and the recurrence $R$ defined below (even the length-18 output has roughly $4.04 \times 10^{153}$ decimal digits).
 
 ## How the programs work
 
@@ -73,13 +73,27 @@ The initial right-hand value is 2. Each main runs its final `#>` twice, once in 
 
 [Hyper.lean](../lean/Promo/Hyper.lean) proves termination and the exact recurrence. [HyperGrowth.lean](../lean/Promo/HyperGrowth.lean) proves the tower inequalities without expanding the outputs.
 
-## Description lengths
+## Kolmogorov complexity
 
-A length-$n$ witness for $z$ also proves $K_i(z)\le n$. [Kolmogorov.lean](../lean/Promo/Kolmogorov.lean) proves this for the whole certified table and verifies $K_i(z)\le26$ for every integer from 0 to 10,000. Two shorter words produce the previous length-20 and length-21 records.
+For an integer $z$, $K_i(z)$ is the shortest length of a halting iPromo word that outputs $z$. Every halting length-$n$ iPromo witness for $z$ certifies $K_i(z) \le n$.
 
-| Output | Length | iPromo word |
-| ---: | ---: | --- |
-| 2,391,483 | 17 | `++#+#+--#<+@->+++` |
-| $2^{256}-2$ | 18 | `++#+#+#+--#<+@->++` |
+### Certified bounds in Lean
 
-The [description-length TSV](kolmogorov.tsv) retains uncertified original entries from `alco` alongside Lean-certified improvements, including 2,399 earlier improvements and the new length-15 witness for 1,092 (`#++#+--<@+>#+++`). The uniform bound of 26 certifies `Kᵢ(z) ≤ 26` for all `0 ≤ z ≤ 10,000`, without certifying every smaller entry in the table.
+[Kolmogorov.lean](../lean/Promo/Kolmogorov.lean) machine-checks:
+
+- **Uniform upper bound on $0..10{,}000$:** $K_i(z) \le 25$ for every integer $0 \le z \le 10{,}000$ (`ki_le_25_for_all_upto_10000`).
+- **General constructive upper bound:** a verified balanced-Horner encoder using procedure 1 $= \text{\texttt{-\#}}\,{+}^b$ and `<>` as a zero-digit separator, certifying $K_i(z) \le \text{bestBalancedLen}(z)$ for every $z \in \mathbb{N}$ (`bestBalancedLen_kiLe`).
+- **Busy Beaver duality:** $K_i(z) \le n$ for every row $(n, z)$ of [busy-beaver.tsv](busy-beaver.tsv) (`all_certified_kolmogorov_bounds`).
+
+### Witness table (`0..10,000`)
+
+[kolmogorov.tsv](kolmogorov.tsv) provides an explicit, verified iPromo witness (`integer`, `length`, `witness`) for all 10,001 integers $0 \le z \le 10{,}000$. Every witness has length at most **25** (median **22**, mean **21.52**; only 106 integers require length 25).
+
+| Witness family | Rows in `kolmogorov.tsv` | Mechanism |
+| --- | ---: | --- |
+| Balanced-Horner (bases 2–10) | 9,056 | Repeated multiply-and-add via `-#` $+^b$ |
+| Self-calling Horner | 617 | `>+<@>` applying a Horner body twice |
+| `Selector` | 224 | Dual-mode exponential/linear iteration (`<+@->`) |
+| `SmallRecords` | 77 | Self-reentering selector counter (`-<@+>#` $+^m$) |
+| Unary & 0-proc self-call | 15 | $+^n$ and `>+<@>` $+^k$ |
+| `Cascade` & `Towers` | 12 | Multi-cell exponential cascade (`-#<#>` $+^m$) |
