@@ -1,6 +1,11 @@
+import math
+from pathlib import Path
 import unittest
 
 from promo import decode, evaluate
+
+
+FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
 def run(source, value=0, limit=200):
@@ -53,3 +58,37 @@ class PromoTests(unittest.TestCase):
         witness = "++#+# +# +--#+#@+--#@++".replace(" ", "")
         self.assertEqual(len(witness), 21)
         self.assertEqual(run(witness, limit=12).output, 2**256 - 2)
+
+    def test_fixture_factorial(self):
+        source = (FIXTURES_DIR / "factorial.promo").read_text(encoding="utf-8").strip()
+        prog = decode(source)
+        self.assertEqual(len(source), 90)
+        self.assertTrue(prog.x_mode)
+        for n in range(11):
+            result = evaluate(prog, n, 100000)
+            expected = math.factorial(n)
+            self.assertEqual((result.status, result.output, result.head), ("halted", expected, 0))
+            self.assertEqual(result.tape, {0: expected})
+
+    def test_fixture_collatz(self):
+        source = (FIXTURES_DIR / "collatz.promo").read_text(encoding="utf-8").strip()
+        prog = decode(source)
+        self.assertEqual(len(source), 127)
+        self.assertTrue(prog.x_mode)
+        cases = [(0, 0), (1, 0), (2, 1), (3, 7), (4, 2), (5, 5), (6, 8), (7, 16), (15, 17), (27, 111)]
+        for n, expected in cases:
+            result = evaluate(prog, n, 2000000)
+            self.assertEqual((result.status, result.output, result.head), ("halted", expected, 0))
+            self.assertEqual(result.tape, {} if expected == 0 else {0: expected})
+
+    def test_fixture_prime(self):
+        source = (FIXTURES_DIR / "prime.promo").read_text(encoding="utf-8").strip()
+        prog = decode(source)
+        self.assertEqual(len(source), 333)
+        self.assertTrue(prog.x_mode)
+        primes = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31}
+        for n in range(35):
+            result = evaluate(prog, n, 500000)
+            expected = 1 if n in primes else 0
+            self.assertEqual((result.status, result.output, result.head), ("halted", expected, 0))
+            self.assertEqual(result.tape, {} if expected == 0 else {0: 1})

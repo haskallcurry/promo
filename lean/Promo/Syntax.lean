@@ -79,13 +79,13 @@ def splitBodies : List Symbol → List (List Symbol)
     | b :: bs => (s :: b) :: bs
 
 /-- Scanner state for single-pass structural parsing of a procedure body. -/
-private inductive ParseMode where
+inductive ParseMode where
   | normal
   | inHash (acc : Nat)
   | inAt (acc : Nat)
 
 /-- Structurally recursive scanner for a single procedure body. -/
-private def parseBodyGo : ParseMode → List Symbol → Body
+def parseBodyGo : ParseMode → List Symbol → Body
   | .normal, [] => []
   | .inHash acc, [] => [.staticCall acc]
   | .inAt acc, [] => [.dynCall acc]

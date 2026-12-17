@@ -4,3 +4,6 @@ import Promo.Shortcuts
 import Promo.Evaluator
 import Promo.Bounds
 import Promo.Kolmogorov
+import Promo.RegisterMachine
+import Promo.Partrec
+import Promo.Fixtures
