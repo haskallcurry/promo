@@ -4,28 +4,28 @@ For a fixed length $n$, $iBB(n)$ is the largest output of a halting iPromo word 
 
 [Promo.Bounds](../lean/Promo/Bounds.lean) certifies an exact output for every witness in [busy-beaver.tsv](busy-beaver.tsv). Every row gives a lower bound. A witness alone leaves open whether a different word of the same length can do better.
 
-## Certified Busy Beaver witnesses
+## Certified Busy Beaver witnesses (`n = 0..22`)
 
-The comparison column uses the certified table at `6072022`. Every length from 15 through 21 improves strictly. At length 18 the witness already outputs more than a million decimal digits.
+Every length from 15 through 21 strictly improves on the previous certified table, and length 22 adds a new certified record. Starting at length 18, the witness already outputs far more than a million decimal digits.
 
-| Length | At `6072022` | iPromo word | Exact output |
-| ---: | ---: | --- | ---: |
-| 0–9 | $n$ | $n$ copies of `+` | $n$ |
-| 10 | 11 | `>+<@>+++++` | 11 |
-| 11 | 13 | `>+<@>++++++` | 13 |
-| 12 | 21 | `++#+#+--#+++` | 21 |
-| 13 | 39 | `+#+#+#+--#+++` | 39 |
-| 14 | 84 | `+#+#+#+--#++++` | 84 |
-| 15 | 273 | `#++#+--<@+>#+++` | **1,092** |
-| 16 | 1,092 | `+#+#+--#+++<+@->` | **265,716** |
-| 17 | 3,255 | `>+<@+@@+--#<#>+++` | $3^{52}$ |
-| 18 | 17,684 | `>+<@+<+@@+--#<#>++` | $2^{2^{512}-1}$ |
-| 19 | 81,905 | `>+<@+<+@@+--#<#>+++` | $3^{(3^{3^{52}}-1)/2}$ |
-| 20 | 2,391,483 | `>+<@#>+-->#<#++<+@->` | $R(4,R(1,2))$ |
-| 21 | $2^{256}-2$ | `>+#<@#>+-->#<#++<+@->` | $R(60,R(4,2))$ |
-| 22 | — | `>+<@#+#>+-->#<#++<+@->` | $R(2^{126}-3,R(124,R(5,R(1,2))))$ |
+| Length | Previous bound | iPromo witness | Exact output | Credit |
+| ---: | ---: | --- | ---: | --- |
+| 0–9 | $n$ | $n$ copies of `+` | $n$ | alco |
+| 10 | 11 | `>+<@>+++++` | 11 | alco |
+| 11 | 13 | `>+<@>++++++` | 13 | alco |
+| 12 | 21 | `++#+#+--#+++` | 21 | alco |
+| 13 | 39 | `+#+#+#+--#+++` | 39 | alco |
+| 14 | 84 | `+#+#+#+--#++++` | 84 | alco |
+| 15 | 273 | `#++#+--<@+>#+++` | **1,092** | jawn |
+| 16 | 1,092 | `+#+#+--#+++<+@->` | **265,716** | jawn |
+| 17 | 3,255 | `>+<@+@@+--#<#>+++` | $3^{52}$ | jawn |
+| 18 | 17,684 | `>+<@+<+@@+--#<#>++` | $2^{2^{512}-1}$ | jawn |
+| 19 | 81,905 | `>+<@+<+@@+--#<#>+++` | $3^{(3^{3^{52}}-1)/2}$ | jawn |
+| 20 | 2,391,483 | `>+<@#>+-->#<#++<+@->` | $R(4,R(1,2))$ | jawn |
+| 21 | $2^{256}-2$ | `>+#<@#>+-->#<#++<+@->` | $R(60,R(4,2))$ | jawn |
+| 22 | — | `>+<@#+#>+-->#<#++<+@->` | $R(2^{126}-3,R(124,R(5,R(1,2))))$ | jawn |
 
-The `credit` column identifies the contributor of the listed witness. The TSV column `reported_output` contains decimal integers through length 17. Starting at 18 it uses exact expressions with `^` for exponentiation, exact integer division `/` and the function $R$ below. Keep these expressions symbolic. Even the length-18 output would require about $4.04\times 10^{153}$ decimal digits.
+The `credit` column in [busy-beaver.tsv](busy-beaver.tsv) attributes each listed witness (`alco` or `jawn`). The `reported_output` column stores decimal integers through length 17; starting at length 18 it uses exact symbolic expressions with `^` for exponentiation, exact integer division `/`, and the recurrence $R$ defined below (even the length-18 output has roughly $4.04 \times 10^{153}$ decimal digits).
 
 ## How the programs work
 
@@ -82,4 +82,4 @@ A length-$n$ witness for $z$ also proves $K_i(z)\le n$. [Kolmogorov.lean](../lea
 | 2,391,483 | 17 | `++#+#+--#<+@->+++` |
 | $2^{256}-2$ | 18 | `++#+#+#+--#<+@->++` |
 
-The [description-length TSV](kolmogorov.tsv) retains provisional entries from qualiascript alongside certified improvements, including 2,399 earlier improvements and the new length-15 description of 1,092. The uniform bound of 26 does not certify every smaller number in the file.
+The [description-length TSV](kolmogorov.tsv) retains uncertified original entries from `alco` alongside Lean-certified improvements, including 2,399 earlier improvements and the new length-15 witness for 1,092 (`#++#+--<@+>#+++`). The uniform bound of 26 certifies `Kᵢ(z) ≤ 26` for all `0 ≤ z ≤ 10,000`, without certifying every smaller entry in the table.
