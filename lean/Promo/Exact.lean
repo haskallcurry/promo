@@ -1,10 +1,13 @@
 import Promo.Bounds
+import Promo.Kolmogorov
 import Promo.SmallUpperBounds
 import Promo.UpperMultiBounds
 import Promo.UpperSearch.Seven
 import Promo.UpperSearch.Eight
 import Promo.UpperSearch.Nine
 import Promo.UpperMultiNine
+import Promo.UpperSearch.Ten
+import Promo.UpperMultiTen
 
 namespace Promo
 
@@ -12,6 +15,10 @@ namespace Promo
     and every halting iPromo word of length exactly `n` outputs at most `z`. -/
 def IBBEq (n : Nat) (z : Int) : Prop :=
   ExactWitness n z ∧ ∀ y, ExactWitness n y → y ≤ z
+
+/-- `Kᵢ(z) = n` means length `n` suffices to produce `z` and every sufficient length is at least `n`. -/
+def KiEq (z : Int) (n : Nat) : Prop :=
+  KiLe z n ∧ ∀ m, KiLe z m → n ≤ m
 
 namespace Exact
 
@@ -96,6 +103,50 @@ theorem iBB_eq_of_length_le_nine {n : Nat} (hn : n ≤ 9) : IBBEq n (n : Int) :=
   · have he : n = 9 := by omega
     subst n
     exact iBB_9
+
+theorem iBB_10 : IBBEq 10 11 := by
+  refine ⟨Bounds.exact_10_improved, fun _ hw => upper_of_single_and_multi UpperSearch.upper_single_at_ten ?_ hw⟩
+  intro src out hlen hcount hh
+  have h := UpperMulti.haltsWith_le_length_of_length_le_ten (src := src) (by omega) hcount hh
+  omega
+
+private theorem kiEq_of_no_shorter {z : Int} {n : Nat} (w : KiLe z n)
+    (h : ∀ {m}, m < n → ¬ ExactWitness m z) : KiEq z n := by
+  refine ⟨w, ?_⟩
+  intro m hm
+  obtain ⟨src, hi, hlen, hh⟩ := hm
+  apply Nat.le_of_not_gt
+  intro hlt
+  exact h (show progLen src < n by omega) ⟨src, hi, rfl, hh⟩
+
+theorem ki_eq_of_value_le_ten {n : Nat} (hn : n ≤ 10) : KiEq (n : Int) n := by
+  apply kiEq_of_no_shorter (Kolmogorov.unary_kiLe n)
+  intro m hm hw
+  have hu := (iBB_eq_of_length_le_nine (n := m) (by omega)).2 _ hw
+  omega
+
+theorem ki_11 : KiEq 11 10 := by
+  apply kiEq_of_no_shorter Kolmogorov.ki_11_le_10
+  intro m hm hw
+  have hu := (iBB_eq_of_length_le_nine (n := m) (by omega)).2 _ hw
+  omega
+
+private theorem ki_eq_eleven {z : Int} (hz : 11 < z)
+    (w : KiLe z 11) : KiEq z 11 := by
+  apply kiEq_of_no_shorter w
+  intro m hm hw
+  by_cases hs : m ≤ 9
+  · have hu := (iBB_eq_of_length_le_nine hs).2 _ hw
+    omega
+  · have he : m = 10 := by omega
+    subst m
+    exact (Int.not_lt_of_ge (iBB_10.2 z hw)) hz
+
+theorem ki_12 : KiEq 12 11 :=
+  ki_eq_eleven (by decide) Kolmogorov.ki_12_le_11
+
+theorem ki_13 : KiEq 13 11 :=
+  ki_eq_eleven (by decide) Kolmogorov.ki_13_le_11
 
 end Exact
 end Promo

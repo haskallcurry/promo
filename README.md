@@ -11,7 +11,7 @@ A single halting length-*n* iPromo program returning *z* simultaneously certifie
 
 Programs share an unbounded integer tape across procedure calls and return the integer under the head upon halting.
 
-The [certified Busy Beaver records](bounds/README.md) include **iBB(15) ≥ 268,435,428**. A 16-symbol program produces more than $10^{17}$ decimal digits. A 17-symbol program reaches at least a tower of twos of height 28. At every length from 19 onward there is a witness reaching height $2^{256}+2$ or more.
+Lean proves **iBB(*n*) = *n*** for lengths 0 through 9 and **iBB(10) = 11**. The [certified lower bounds](bounds/README.md) include **iBB(15) ≥ 268,435,428**. A 16-symbol program produces more than $10^{17}$ decimal digits. A 17-symbol program reaches at least a tower of twos of height 28. At every length from 19 onward there is a witness reaching height $2^{256}+2$ or more.
 
 - [Language specification and evaluator optimizations](PROMO.md)
 - [Constructive proof of Turing completeness](UNIVERSALITY.md)
@@ -42,7 +42,7 @@ The [lean/](lean/) directory provides a self-contained Lean 4 formalization of P
 - **[Promo/DriftRecords.lean](lean/Promo/DriftRecords.lean)** and **[Promo/DriftGrowth.lean](lean/Promo/DriftGrowth.lean)** — A family of halting witnesses for every length from 15 onward and lower bounds on their growth.
 - **[Promo/NestedRecords.lean](lean/Promo/NestedRecords.lean)** and **[Promo/NestedGrowth.lean](lean/Promo/NestedGrowth.lean)** — Recursion that uses an earlier result as the depth of a second computation. The resulting programs improve the certified table at lengths 17 through 22.
 - **[Promo/Towers.lean](lean/Promo/Towers.lean)** and **[Promo/HyperGrowth.lean](lean/Promo/HyperGrowth.lean)** — Earlier constructions using multiplication and exponentiation. [HyperUpper.lean](lean/Promo/HyperUpper.lean) bounds the earlier outputs from above for comparison.
-- **[Promo/Exact.lean](lean/Promo/Exact.lean)** — Exact Busy Beaver values for lengths 0 through 9. The proof pairs a witness at each length with an upper bound on every halting iPromo word of that length.
+- **[Promo/Exact.lean](lean/Promo/Exact.lean)** — Exact Busy Beaver values for lengths 0 through 10 and exact shortest description lengths for outputs 0 through 13. The proof pairs each witness with an upper bound on all halting programs of the relevant lengths.
 - **[Promo/Kolmogorov.lean](lean/Promo/Kolmogorov.lean)** — Machine-checked description-length bounds (`Kᵢ(z) ≤ n`) for all Busy Beaver witnesses, a verified balanced-Horner encoder for all `z ∈ ℕ`, and the uniform bound **`Kᵢ(z) ≤ 25` for every `0 ≤ z ≤ 10,000`**. The table [bounds/kolmogorov.tsv](bounds/kolmogorov.tsv) lists a verified witness for every integer in that range.
 - **[Promo/RegisterMachine.lean](lean/Promo/RegisterMachine.lean)** — Shepherdson–Sturgis register machines (`RMProg`), the six-symbol compiler (`translate`) matching [register_translation.py](register_translation.py), the signed-integer wrapper (`translateSigned`) over the canonical `ℤ ↔ ℕ` bijection, and halting/divergence equivalences (`translate_halts_iff`, `translate_diverges_iff`, `translateSigned_halts_iff`, `translateSigned_diverges_iff`).
 - **[Promo/Partrec.lean](lean/Promo/Partrec.lean)** — Kleene partial recursive functions (`PartrecCode`, `PartrecEval`) compiled to register machines and then six-symbol `xPromo`, proving Turing completeness over both `ℕ` (`promo_turing_complete_nat`) and signed `ℤ` (`promo_turing_complete_int`).
@@ -55,7 +55,7 @@ cd lean && lake build
 echo '><#+--#++' | ./.lake/build/bin/promo-lean --input 7
 ```
 
-The exhaustive proofs are a separate target. Run `cd lean && LEAN_NUM_THREADS=1 lake build Promo.Exact` from the project root to verify them. Setting one worker limits concurrent memory use during the search.
+The [exhaustive proofs](bounds/README.md#proving-an-exact-value) take substantially longer than the default build. To check them separately with a single worker, run `cd lean && LEAN_NUM_THREADS=1 lake build Promo.Exact` from the project root.
 
 ## Example fixtures
 

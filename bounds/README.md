@@ -2,7 +2,7 @@
 
 For a fixed length $n$, $iBB(n)$ is the largest output of a halting iPromo word of **exactly** $n$ retained symbols. See the [language specification](../PROMO.md) for the alphabet, guards, and scheduled head moves.
 
-[Promo.Bounds](../lean/Promo/Bounds.lean) certifies an exact output for every witness in [busy-beaver.tsv](busy-beaver.tsv). Every row gives a lower bound. [Promo.Exact](../lean/Promo/Exact.lean) also rules out all larger outputs through length **9**, proving $iBB(n)=n$ there. A witness alone leaves open whether a different word of the same length can do better.
+[Promo.Bounds](../lean/Promo/Bounds.lean) certifies an exact output for every witness in [busy-beaver.tsv](busy-beaver.tsv). [Promo.Exact](../lean/Promo/Exact.lean) also rules out all larger outputs through length 10, proving **$iBB(n)=n$ for $0\le n\le9$** and **$iBB(10)=11$**. For lengths 11–22 the table gives lower bounds.
 
 ## Certified Busy Beaver witnesses (`n = 0..22`)
 
@@ -29,7 +29,9 @@ The `witness` and `credit` columns in [busy-beaver.tsv](busy-beaver.tsv) record 
 
 ## Proving an exact value
 
-The theorem `Promo.Exact.iBB_eq_of_length_le_nine` proves both existence and maximality. It quantifies over all source strings using the retained length and the original [small-step semantics](../lean/Promo/Semantics.lean). Run `cd lean && LEAN_NUM_THREADS=1 lake build Promo.Exact` to check the exhaustive proofs separately.
+The theorems `Promo.Exact.iBB_eq_of_length_le_nine` and `Promo.Exact.iBB_10` prove both existence and maximality. They quantify over arbitrary source strings using the retained length and the original [small-step semantics](../lean/Promo/Semantics.lean). Run `cd lean && LEAN_NUM_THREADS=1 lake build Promo.Exact` to check the exhaustive proofs separately.
+
+Length 10 is the first time a program can beat a row of pluses. In `>+<@>+++++`, the `@` calls main once on cell 1. The inner `>+<` puts a 1 in cell 2 and returns to cell 1. Its selector is 1, so the next `@` skips. The five trailing pluses run twice on cell 2, once in each activation, giving $1+5+5=11$. [The single-procedure proof](../lean/Promo/UpperSearch/Ten.lean) caps every halting output at 11. [The multi-procedure proof](../lean/Promo/UpperMultiTen.lean) gives the stronger bound of 10 when the source has at least one `+-` separator.
 
 The upper-bound proof first separates single-procedure words from words containing a procedure separator. Both searches can discard whole families before simulating a candidate.
 
@@ -40,6 +42,21 @@ The upper-bound proof first separates single-procedure words from words containi
 - **Check the remaining executions.** [SmallUpper.lean](../lean/Promo/SmallUpper.lean) proves finite runs correct and certifies repeated execution with stable call tests, including repeats translated along the tape. Reaching a step limit leaves the case unresolved. Every case must have a proof before the universal upper bound can be derived.
 
 [UpperMultiReflect.lean](../lean/Promo/UpperMultiReflect.lean) splits the finite checks into small declarations that Lean's kernel can verify separately.
+
+### How much the checks exclude
+
+[UpperStats.lean](../lean/UpperStats.lean) counts the search after normalization. These figures measure work in the search trees. Several sources can reduce to the same body, and a single prefix can eliminate many completions. The proofs do not depend on these counts.
+
+| Single-procedure budget | Nodes visited | No active call possible | Divergent prefixes | One-call bounds | Geometry bounds | Execution checks |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 9 | 103,018 | 36,441 | 1,742 | 2,353 | 8,824 | 3,200 |
+| 10 | 438,798 | 151,876 | 6,650 | 8,214 | 43,892 | 18,921 |
+
+The columns for inactive calls and divergent prefixes count branches cut off before all their extensions are generated. The final three columns count bodies handled by specific checks. Nodes with no active call can also finish immediately.
+
+For multiple procedures with total cost at most 10, the diagnostic counts 2,321,194 candidate tables where main can make a call. Cancellation and requiring some code in the secondary procedures reduce that to 1,084,692. After the other checks, 626,576 reach the general execution checker. These counts include smaller costs that the length-10 proof can reuse from earlier certificates.
+
+To reproduce the figures after building `Promo.Exact`, run `cd lean && LEAN_NUM_THREADS=1 lake env lean UpperStats.lean` from the project root.
 
 ## How the programs work
 
@@ -156,6 +173,10 @@ In the longer version, `+<+@@` first produces $A$ in the inner main. The schedul
 ## Kolmogorov complexity
 
 For an integer $z$, $K_i(z)$ is the shortest length of a halting iPromo word that outputs $z$. Every halting length-$n$ iPromo witness for $z$ certifies $K_i(z) \le n$.
+
+### Exact description lengths through output 13
+
+[Promo.Exact](../lean/Promo/Exact.lean) proves $K_i(z)=z$ for $0\le z\le10$, $K_i(11)=10$, and $K_i(12)=K_i(13)=11$. For example, `>++<@>+++++` and the length-11 word for 12 in [kolmogorov.tsv](kolmogorov.tsv) both return 12. The Busy Beaver bounds rule out producing 12 with ten or fewer symbols.
 
 ### Certified bounds in Lean
 

@@ -106,6 +106,21 @@ class PromoTests(unittest.TestCase):
                 self.assertEqual((result.status, result.head, result.output),
                                  ("halted", -1, expected))
 
+    def test_shortest_descriptions(self):
+        lengths = (*range(11), 10, 11, 11)
+        with (BOUNDS_DIR / "kolmogorov.tsv").open(newline="") as file:
+            rows = csv.DictReader(file, delimiter="\t")
+            for value, length in enumerate(lengths):
+                with self.subTest(value=value):
+                    row = next(rows)
+                    self.assertEqual(int(row["integer"]), value)
+                    self.assertEqual(int(row["length"]), length)
+                    self.assertEqual(len(row["witness"]), length)
+                    self.assertFalse(decode(row["witness"]).x_mode)
+                    self.assertEqual(run(row["witness"]).output, value)
+        # Promo.Kolmogorov.exact_11_twelve uses a second shortest word.
+        self.assertEqual(run(">++<@>+++++").output, 12)
+
     def test_small_cascade(self):
         # With two trailing pluses the length-17 construction is small enough to run.
         self.assertEqual(run(">+<@+@@+--#<#>++", limit=2000).output, 2**9)
