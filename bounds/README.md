@@ -6,24 +6,24 @@ For a fixed length $n$, $iBB(n)$ is the largest output of a halting iPromo word 
 
 ## Certified Busy Beaver witnesses (`n = 0..22`)
 
-The **Previous bound** column is optional and shown only where a length has a superseded record. Starting at length 18, the certified witness outputs far more than a million decimal digits; lengths 20–22 reach power towers of twos of heights $8$, $67$, and $2^{126}+132$.
+Starting at length 18, the certified witness outputs far more than a million decimal digits; lengths 20–22 reach power towers of twos of heights $8$, $67$, and $2^{126}+132$.
 
-| Length | Exact output | iPromo witness | Credit | Previous bound |
-| ---: | ---: | --- | --- | ---: |
-| 0–9 | $n$ | `+` repeated $n$ times | alco | |
-| 10 | 11 | `>+<@>+++++` | alco |   |
-| 11 | 13 | `>+<@>++++++` | alco |  |
-| 12 | 21 | `++#+#+--#+++` | alco | |
-| 13 | 39 | `+#+#+#+--#+++` | alco | |
-| 14 | 84 | `+#+#+#+--#++++` | alco | |
-| 15 | 1,092 | `#++#+--<@+>#+++` | jawn | 273 |
-| 16 | 265,716 | `+#+#+--#+++<+@->` | jawn | 1,092 |
-| 17 | $3^{52}$ | `>+<@+@@+--#<#>+++` | jawn | 3,255 |
-| 18 | $2^{2^{512}-1}$ | `>+<@+<+@@+--#<#>++` | jawn | 17,684 |
-| 19 | $3^{(3^{3^{52}}-1)/2}$ | `>+<@+<+@@+--#<#>+++` | jawn | 81,905 |
-| 20 | $R(4,R(1,2))$ | `>+<@#>+-->#<#++<+@->` | jawn | 2,391,483 |
-| 21 | $R(60,R(4,2))$ | `>+#<@#>+-->#<#++<+@->` | jawn | $2^{256}-2$ |
-| 22 | $R(2^{126}-3,R(124,R(5,R(1,2))))$ | `>+<@#+#>+-->#<#++<+@->` | jawn | |
+| Length | Exact output | iPromo witness | Credit |
+| ---: | ---: | --- | --- |
+| 0–9 | $n$ | `+` repeated $n$ times | alco |
+| 10 | 11 | `>+<@>+++++` | alco |
+| 11 | 13 | `>+<@>++++++` | alco |
+| 12 | 21 | `++#+#+--#+++` | alco |
+| 13 | 39 | `+#+#+#+--#+++` | alco |
+| 14 | 84 | `+#+#+#+--#++++` | alco |
+| 15 | 1,092 | `#++#+--<@+>#+++` | jawn |
+| 16 | 265,716 | `+#+#+--#+++<+@->` | jawn |
+| 17 | $3^{52}$ | `>+<@+@@+--#<#>+++` | jawn |
+| 18 | $2^{2^{512}-1}$ | `>+<@+<+@@+--#<#>++` | jawn |
+| 19 | $3^{(3^{3^{52}}-1)/2}$ | `>+<@+<+@@+--#<#>+++` | jawn |
+| 20 | $R(4,R(1,2))$ | `>+<@#>+-->#<#++<+@->` | jawn |
+| 21 | $R(60,R(4,2))$ | `>+#<@#>+-->#<#++<+@->` | jawn |
+| 22 | $R(2^{126}-3,R(124,R(5,R(1,2))))$ | `>+<@#+#>+-->#<#++<+@->` | jawn |
 
 The `credit` column in [busy-beaver.tsv](busy-beaver.tsv) attributes each listed witness (`alco` or `jawn`). The `reported_output` column stores decimal integers through length 17; starting at length 18 it uses exact symbolic expressions with `^` for exponentiation, exact integer division `/`, and the recurrence $R$ defined below (even the length-18 output has roughly $4.04 \times 10^{153}$ decimal digits).
 
