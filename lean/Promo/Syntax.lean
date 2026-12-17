@@ -78,27 +78,49 @@ def splitBodies : List Symbol → List (List Symbol)
     | [] => [[s]]
     | b :: bs => (s :: b) :: bs
 
+/-- Scanner state for single-pass structural parsing of a procedure body. -/
+private inductive ParseMode where
+  | normal
+  | inHash (acc : Nat)
+  | inAt (acc : Nat)
+
 /-- Structurally recursive scanner for a single procedure body. -/
-private def parseBodyNormal : List Symbol → Body
-  | [] => []
-  | .plus :: rest => .add 1 :: parseBodyNormal rest
-  | .minus :: rest => .add (-1) :: parseBodyNormal rest
-  | .right :: rest => .move 1 :: parseBodyNormal rest
-  | .left :: rest => .move (-1) :: parseBodyNormal rest
-  | .hash :: rest => parseBodyHash 1 rest
-  | .atSign :: rest => parseBodyAt 1 rest
-where
-  parseBodyHash (acc : Nat) : List Symbol → Body
-    | .hash :: rest   => parseBodyHash (2 * acc + 1) rest
-    | .atSign :: rest => parseBodyHash (2 * acc) rest
-    | rest            => .staticCall acc :: parseBodyNormal rest
-  parseBodyAt (acc : Nat) : List Symbol → Body
-    | .atSign :: rest => parseBodyAt (acc + 1) rest
-    | rest            => .dynCall acc :: parseBodyNormal rest
+private def parseBodyGo : ParseMode → List Symbol → Body
+  | .normal, [] => []
+  | .inHash acc, [] => [.staticCall acc]
+  | .inAt acc, [] => [.dynCall acc]
+  | .normal, .plus :: rest => .add 1 :: parseBodyGo .normal rest
+  | .normal, .minus :: rest => .add (-1) :: parseBodyGo .normal rest
+  | .normal, .right :: rest => .move 1 :: parseBodyGo .normal rest
+  | .normal, .left :: rest => .move (-1) :: parseBodyGo .normal rest
+  | .normal, .hash :: rest => parseBodyGo (.inHash 1) rest
+  | .normal, .atSign :: rest => parseBodyGo (.inAt 1) rest
+  | .inHash acc, .hash :: rest => parseBodyGo (.inHash (2 * acc + 1)) rest
+  | .inHash acc, .atSign :: rest => parseBodyGo (.inHash (2 * acc)) rest
+  | .inHash acc, .plus :: rest => .staticCall acc :: .add 1 :: parseBodyGo .normal rest
+  | .inHash acc, .minus :: rest => .staticCall acc :: .add (-1) :: parseBodyGo .normal rest
+  | .inHash acc, .right :: rest => .staticCall acc :: .move 1 :: parseBodyGo .normal rest
+  | .inHash acc, .left :: rest => .staticCall acc :: .move (-1) :: parseBodyGo .normal rest
+  | .inAt acc, .atSign :: rest => parseBodyGo (.inAt (acc + 1)) rest
+  | .inAt acc, .plus :: rest => .dynCall acc :: .add 1 :: parseBodyGo .normal rest
+  | .inAt acc, .minus :: rest => .dynCall acc :: .add (-1) :: parseBodyGo .normal rest
+  | .inAt acc, .right :: rest => .dynCall acc :: .move 1 :: parseBodyGo .normal rest
+  | .inAt acc, .left :: rest => .dynCall acc :: .move (-1) :: parseBodyGo .normal rest
+  | .inAt acc, .hash :: rest => .dynCall acc :: parseBodyGo (.inHash 1) rest
 
 /-- Scan a single procedure body from left to right into instructions. -/
 def parseBody (syms : List Symbol) : Body :=
-  parseBodyNormal syms
+  parseBodyGo .normal syms
+
+@[simp] theorem parseBody_nil : parseBody [] = [] := rfl
+@[simp] theorem parseBody_plus (rest : List Symbol) :
+    parseBody (.plus :: rest) = .add 1 :: parseBody rest := rfl
+@[simp] theorem parseBody_minus (rest : List Symbol) :
+    parseBody (.minus :: rest) = .add (-1) :: parseBody rest := rfl
+@[simp] theorem parseBody_right (rest : List Symbol) :
+    parseBody (.right :: rest) = .move 1 :: parseBody rest := rfl
+@[simp] theorem parseBody_left (rest : List Symbol) :
+    parseBody (.left :: rest) = .move (-1) :: parseBody rest := rfl
 
 /-- Mode selection: `xPromo` iff the first two retained symbols are `><`. -/
 def isXMode : List Symbol → Bool
