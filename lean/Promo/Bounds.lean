@@ -1,32 +1,18 @@
-import Promo.Shortcuts
+import Promo.HyperGrowth
+import Promo.Selector
+import Promo.SmallRecords
 
 namespace Promo.Bounds
 
 /-!
-# Certified Busy Beaver Lower Bounds for Promo v1 (`n = 0..21`)
+# Certified Busy Beaver Lower Bounds for Promo v1 (`n = 0..22`)
 
-This module gives machine-checked kernel proofs of `iBB(n) ≥ z` (and hence `Kᵢ(z) ≤ n`)
-for every length `n = 0..21` in `bounds/busy-beaver.tsv`.
+Each row `(n, z)` of `certifiedBusyBeaverTable` has an exact length-`n` iPromo
+witness returning `z`. This implies `iBB(n) ≥ z` and `Kᵢ(z) ≤ n`.
 
-In addition to certifying all 22 provisional bounds (including `iBB(21) ≥ 2^256 - 2`),
-we prove strictly stronger bounds for 7 lengths (`n = 10, 11, 15, 16, 17, 18, 19`)
-using the self-calling dynamic-dispatch pattern `>+<@>…`:
-
-| Length | Provisional (`bounds/busy-beaver.tsv`) | Proved Exact Witness | Output |
-|-------:|---------------------------------------:|----------------------|-------:|
-| 0–9    | 0–9                                    | `+^n`                | 0–9    |
-| 10     | 10                                     | `>+<@>+++++`         | **11** |
-| 11     | 12                                     | `>+<@>++++++`        | **13** |
-| 12     | 21                                     | `++#+#+--#+++`       | 21     |
-| 13     | 39                                     | `+#+#+#+--#+++`      | 39     |
-| 14     | 84                                     | `+#+#+#+--#++++`     | 84     |
-| 15     | 155                                    | `>+<@>#+#+--#+++`    | **273** |
-| 16     | 340                                    | `>+<@>#+#+--#++++`   | **1,092** |
-| 17     | 780                                    | `>+<@>#+#+--#+++++`  | **3,255** |
-| 18     | 1,554                                  | `>+<@>#+#+#+--#++++` | **17,684** |
-| 19     | 9,330                                  | `>+<@>#+#+#+--#+++++`| **81,905** |
-| 20     | 2,391,483                              | `++#+#+--#+#@+--#@+++`| 2,391,483 |
-| 21     | `2^256 - 2`                            | `++#+#+#+--#+#@+--#@++`| `2^256 - 2` |
+The length-16 witness comes from `Promo.Selector`. At length 17 the witness is
+`>+<@+@@+--#<#>+++`, which outputs `3^52`. Lengths 18 and 19 use the family from
+`Promo.Towers`. Lengths 20 through 22 use the recursive response from `Promo.Hyper`.
 -/
 
 open Steps
@@ -468,19 +454,67 @@ theorem ki_two_pow_256_sub_2_le_21 : KiLe ((2 : Int) ^ 256 - 2) 21 := by
   rw [heq]
   exact exact_21.toKiLe
 
-/-! ## Complete table of all 22 Busy Beaver lower bounds (`bounds/busy-beaver.tsv`) -/
+/-! ## Selector and power-tower witnesses -/
 
-/-- The 22 provisional lower bounds listed in `bounds/busy-beaver.tsv`. -/
+theorem exact_16_record : ExactWitness 16 265716 := Selector.exact_16
+
+theorem exact_17_record : ExactWitness 17 (3 ^ 52) :=
+  ⟨">+<@+@@+--#<#>+++", by decide, by decide, Towers.short⟩
+
+theorem exact_18_record : ExactWitness 18 (Towers.output 2 0 : Int) := Towers.exact_witness 2 0
+theorem exact_19_record : ExactWitness 19 (Towers.output 3 0 : Int) := Towers.exact_witness 3 0
+theorem exact_20_tower : ExactWitness 20 (Towers.output 4 0 : Int) := Towers.exact_witness 4 0
+theorem exact_21_tower : ExactWitness 21 (Towers.output 2 1 : Int) := Towers.exact_witness 2 1
+theorem exact_22_tower : ExactWitness 22 (Towers.output 3 1 : Int) := Towers.exact_witness 3 1
+
+/-! ## Records at lengths 20 through 22 -/
+
+theorem exact_20_record : ExactWitness 20 (Hyper.output20 : Int) := Hyper.exact_20_hyper
+theorem exact_21_record : ExactWitness 21 (Hyper.output21 : Int) := Hyper.exact_21_hyper
+theorem exact_22_record : ExactWitness 22 (Hyper.output22 : Int) := Hyper.exact_22_hyper
+
+/-! ## Strict improvements over the preceding certified bounds -/
+
+theorem record_15_gt_previous : (273 : Int) < 1092 := by decide
+theorem record_16_gt_previous : (1092 : Int) < 21844 := by decide
+theorem record_16_gt_intermediate : (21844 : Int) < 265716 := by decide
+theorem record_17_gt_previous : (3255 : Int) < 3 ^ 52 := by decide
+
+private theorem previous_max_lt_tower {m : Nat} (hm : 2 ≤ m) (r : Nat) :
+    bb21Target < (Towers.output m r : Int) :=
+  Int.lt_trans (show bb21Target < (2 ^ 256 : Nat) by decide)
+    (Int.ofNat_lt.mpr (Towers.two_pow_256_lt_output hm r))
+
+theorem record_18_gt_previous : (17684 : Int) < (Towers.output 2 0 : Int) :=
+  Int.lt_trans (by decide : (17684 : Int) < bb21Target) (previous_max_lt_tower (by decide) 0)
+
+theorem record_19_gt_previous : (81905 : Int) < (Towers.output 3 0 : Int) :=
+  Int.lt_trans (by decide : (81905 : Int) < bb21Target) (previous_max_lt_tower (by decide) 0)
+
+theorem record_20_gt_previous : (2391483 : Int) < (Towers.output 4 0 : Int) :=
+  Int.lt_trans (by decide : (2391483 : Int) < bb21Target) (previous_max_lt_tower (by decide) 0)
+
+theorem record_20_gt_tower : (Towers.output 4 0 : Int) < (Hyper.output20 : Int) :=
+  Int.ofNat_lt.mpr Hyper.output_4_0_lt_output20
+
+theorem record_21_gt_previous : bb21Target < (Hyper.output21 : Int) := by
+  rw [show bb21Target = (2 : Int) ^ 256 - 2 by decide]
+  exact Hyper.two_pow_256_sub_two_lt_output21
+
+/-! ## Tables of Busy Beaver lower bounds -/
+
+/-- The original provisional lower bounds for lengths `0..21`. -/
 def provisionalBusyBeaverTable : List (Nat × Int) :=
   [ (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8), (9, 9),
     (10, 10), (11, 12), (12, 21), (13, 39), (14, 84), (15, 155), (16, 340),
     (17, 780), (18, 1554), (19, 9330), (20, 2391483), (21, bb21Target) ]
 
-/-- Our improved certified lower bounds for lengths `0..21`. -/
-def certifiedBusyBeaverTable : List (Nat × Int) :=
+/-- Certified lower bounds for lengths `0..22`. The tower entries are symbolic. -/
+noncomputable def certifiedBusyBeaverTable : List (Nat × Int) :=
   [ (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8), (9, 9),
-    (10, 11), (11, 13), (12, 21), (13, 39), (14, 84), (15, 273), (16, 1092),
-    (17, 3255), (18, 17684), (19, 81905), (20, 2391483), (21, bb21Target) ]
+    (10, 11), (11, 13), (12, 21), (13, 39), (14, 84), (15, 1092), (16, 265716),
+    (17, 3 ^ 52), (18, Towers.output 2 0), (19, Towers.output 3 0),
+    (20, Hyper.output20), (21, Hyper.output21), (22, Hyper.output22) ]
 
 /-- Every row `(n, z)` in `certifiedBusyBeaverTable` has a verified exact length-`n` witness. -/
 theorem all_certified_exact_witnesses :
@@ -488,7 +522,7 @@ theorem all_certified_exact_witnesses :
   intro entry hmem
   simp only [certifiedBusyBeaverTable, List.mem_cons, List.not_mem_nil, or_false] at hmem
   rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact exact_0
   · exact exact_1
   · exact exact_2
@@ -504,15 +538,20 @@ theorem all_certified_exact_witnesses :
   · exact exact_12
   · exact exact_13
   · exact exact_14
-  · exact exact_15_improved
-  · exact exact_16_improved
-  · exact exact_17_improved
-  · exact exact_18_improved
-  · exact exact_19_improved
-  · exact exact_20
-  · exact exact_21
+  · exact exact_15_record
+  · exact exact_16_record
+  · exact exact_17_record
+  · exact exact_18_record
+  · exact exact_19_record
+  · exact exact_20_record
+  · exact exact_21_record
+  · exact exact_22_record
 
-/-- Every row `(n, z)` in `bounds/busy-beaver.tsv` holds: `iBB(n) ≥ z`. -/
+theorem all_certified_busy_beaver_lower_bounds :
+    ∀ entry ∈ certifiedBusyBeaverTable, IBBGe entry.1 entry.2 :=
+  fun entry hmem => (all_certified_exact_witnesses entry hmem).toIBBGe
+
+/-- Every row of the original provisional table satisfies `iBB(n) ≥ z`. -/
 theorem all_provisional_busy_beaver_lower_bounds :
     ∀ entry ∈ provisionalBusyBeaverTable, IBBGe entry.1 entry.2 := by
   intro entry hmem

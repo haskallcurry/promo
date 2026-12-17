@@ -11,6 +11,8 @@ A single halting length-*n* iPromo program returning *z* simultaneously certifie
 
 Programs share an unbounded integer tape across procedure calls and return the integer under the head upon halting.
 
+The [certified records](bounds/README.md) include **iBB(16) ≥ 265,716** and **iBB(17) ≥ 3⁵²**. An 18-symbol program already returns more than a million decimal digits. A 22-symbol program returns at least a tower of twos of height $2^{126}+132$.
+
 - [Language specification and evaluator optimizations](PROMO.md)
 - [Constructive proof of Turing completeness](UNIVERSALITY.md)
 - [Busy Beaver and Kolmogorov complexity bounds](bounds/README.md)
@@ -36,8 +38,9 @@ The [lean/](lean/) directory provides a self-contained Lean 4 formalization of P
 - **[Promo/Semantics.lean](lean/Promo/Semantics.lean)** — Exact small-step operational semantics (`step`, `StepN`, `Steps`, `HaltsWith`, `Diverges`, `IBBGe`, `KiLe`).
 - **[Promo/Shortcuts.lean](lean/Promo/Shortcuts.lean)** — Verified algebraic lemmas for repeated moves and adds, linear multiplier procedures, and exponential affine iteration (`iterAffine`).
 - **[Promo/Evaluator.lean](lean/Promo/Evaluator.lean)** & **[Main.lean](lean/Main.lean)** — Executable sparse-tape evaluator, its soundness proof (`runSmallStep_sound`), and the `promo-lean` CLI.
-- **[Promo/Bounds.lean](lean/Promo/Bounds.lean)** — Machine-checked proofs of all 22 Busy Beaver lower bounds (*n* = 0..21) in [bounds/busy-beaver.tsv](bounds/busy-beaver.tsv), including `iBB(21) ≥ 2²⁵⁶ − 2` and 7 strict improvements (*n* = 10, 11, 15, 16, 17, 18, 19) using self-calling `>+<@>…` witnesses (e.g., `iBB(10) ≥ 11`, `iBB(19) ≥ 81,905`).
-- **[Promo/Kolmogorov.lean](lean/Promo/Kolmogorov.lean)** — Machine-checked Kolmogorov upper bounds (`Kᵢ(z) ≤ n`) covering all 22 Busy Beaver witnesses, a verified balanced-Horner encoder with `<>` as a zero-digit separator, and a proof that **`Kᵢ(z) ≤ 26` for every `0 ≤ z ≤ 10,000`** (strictly tightening 2,399 rows of [bounds/kolmogorov.tsv](bounds/kolmogorov.tsv)).
+- **[Promo/Bounds.lean](lean/Promo/Bounds.lean)** — Exact halting witnesses for every [Busy Beaver lower bound](bounds/busy-beaver.tsv) through length 22, including strict improvements over `6072022` at lengths 15 through 21.
+- **[Promo/Towers.lean](lean/Promo/Towers.lean)** and **[Promo/HyperGrowth.lean](lean/Promo/HyperGrowth.lean)** — Symbolic bounds for the largest outputs, including towers of twos of heights 8, 67 and $2^{126}+132$ at lengths 20, 21 and 22.
+- **[Promo/Kolmogorov.lean](lean/Promo/Kolmogorov.lean)** — Certified description lengths for all the Busy Beaver witnesses, a balanced-Horner encoder and the uniform bound **Kᵢ(z) ≤ 26 for every integer from 0 to 10,000**.
 - **[Promo/RegisterMachine.lean](lean/Promo/RegisterMachine.lean)** — Shepherdson–Sturgis register machines (`RMProg`), the six-symbol compiler (`translate`) matching [register_translation.py](register_translation.py), the signed-integer wrapper (`translateSigned`) over the canonical `ℤ ↔ ℕ` bijection, and halting/divergence equivalences (`translate_halts_iff`, `translate_diverges_iff`, `translateSigned_halts_iff`, `translateSigned_diverges_iff`).
 - **[Promo/Partrec.lean](lean/Promo/Partrec.lean)** — Kleene partial recursive functions (`PartrecCode`, `PartrecEval`) compiled to register machines and then six-symbol `xPromo`, proving Turing completeness over both `ℕ` (`promo_turing_complete_nat`) and signed `ℤ` (`promo_turing_complete_int`).
 - **[Promo/Fixtures.lean](lean/Promo/Fixtures.lean)** — Kernel-verified sample evaluations for the unary `xPromo` programs in [fixtures/](fixtures/).

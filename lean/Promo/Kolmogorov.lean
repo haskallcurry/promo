@@ -7,13 +7,15 @@ namespace Promo.Kolmogorov
 
 This module establishes machine-checked kernel proofs of `Kᵢ(z) ≤ n` (`KiLe z n`):
 
-1. **Direct bounds from all 22 Busy Beaver witnesses**, including strict improvements
-   over `bounds/kolmogorov.tsv`:
+1. **Direct bounds from the Busy Beaver witnesses** for lengths `0..22`,
+   including these individual bounds.
    - `Kᵢ(11) ≤ 10` (`>+<@>+++++`)
    - `Kᵢ(273) ≤ 15` (`>+<@>#+#+--#+++`)
-   - `Kᵢ(1092) ≤ 16` (`>+<@>#+#+--#++++`)
+   - `Kᵢ(1092) ≤ 15` (`#++#+--<@+>#+++`)
+   - `Kᵢ(21844) ≤ 16` (`#++#+--<@+>#++++`)
+   - `Kᵢ(265716) ≤ 16`
    - `Kᵢ(3255) ≤ 17` (`>+<@>#+#+--#+++++`)
-   - `Kᵢ(17684) ≤ 18`, `Kᵢ(81905) ≤ 19`, `Kᵢ(2391483) ≤ 20`, `Kᵢ(2^256 - 2) ≤ 21`.
+   - `Kᵢ(17684) ≤ 18`, `Kᵢ(81905) ≤ 19`, `Kᵢ(2391483) ≤ 17`, `Kᵢ(2^256 - 2) ≤ 18`.
 2. **Verified universal balanced-Horner encoder** using procedure 1 = `-# +^b` and
    `<>` as a 2-character zero-digit separator, proving:
    - `∀ z : Nat, KiLe z (bestBalancedLen z)` (valid for *every* natural number `z`)
@@ -31,12 +33,21 @@ theorem ki_21_le_12 : KiLe 21 12 := exact_12.toKiLe
 theorem ki_39_le_13 : KiLe 39 13 := exact_13.toKiLe
 theorem ki_84_le_14 : KiLe 84 14 := exact_14.toKiLe
 theorem ki_273_le_15 : KiLe 273 15 := exact_15_improved.toKiLe
+theorem ki_1092_le_15 : KiLe 1092 15 := exact_15_record.toKiLe
 theorem ki_1092_le_16 : KiLe 1092 16 := exact_16_improved.toKiLe
+theorem ki_21844_le_16 : KiLe 21844 16 := exact_16_intermediate.toKiLe
+theorem ki_265716_le_16 : KiLe 265716 16 := exact_16_record.toKiLe
 theorem ki_3255_le_17 : KiLe 3255 17 := exact_17_improved.toKiLe
+theorem ki_2391483_le_17 : KiLe 2391483 17 := Selector.exact_17_compact.toKiLe
 theorem ki_17684_le_18 : KiLe 17684 18 := exact_18_improved.toKiLe
+theorem ki_two_pow_256_sub_2_le_18 : KiLe ((2 : Int) ^ 256 - 2) 18 :=
+  Selector.exact_18_compact.toKiLe
 theorem ki_81905_le_19 : KiLe 81905 19 := exact_19_improved.toKiLe
 theorem ki_2391483_le_20 : KiLe 2391483 20 := exact_20.toKiLe
 theorem ki_bb21_le_21 : KiLe bb21Target 21 := exact_21.toKiLe
+theorem ki_hyper_output20_le_20 : KiLe (Hyper.output20 : Int) 20 := exact_20_record.toKiLe
+theorem ki_hyper_output21_le_21 : KiLe (Hyper.output21 : Int) 21 := exact_21_record.toKiLe
+theorem ki_hyper_output22_le_22 : KiLe (Hyper.output22 : Int) 22 := exact_22_record.toKiLe
 
 theorem all_certified_kolmogorov_bounds :
     ∀ entry ∈ certifiedBusyBeaverTable, KiLe entry.2 entry.1 := by
