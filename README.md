@@ -1,4 +1,4 @@
-# Promo v1
+# Promo
 
 **Promo** (Procedural Model), designed by **qualiascript**, is a six-symbol programming language in which every finite word over `+-<>#@` is a valid program. Unlike Brainfuck, which requires balanced loop brackets, Promo uses conditional procedure calls for repetition and repurposes `+-` as a procedure separator. Empty procedures are valid, and calls to missing procedures are silently skipped. Across both execution modes, all 6ⁿ words of length *n* can be enumerated directly without syntax filtering—leaving halting as the only question.
 
@@ -32,7 +32,7 @@ Pass `--limit N` to cap optimized instruction dispatches and `--stats` to print 
 
 ### Lean 4 formalization, Turing completeness, and verified bounds
 
-The [lean/](lean/) directory provides a self-contained Lean 4 formalization of Promo v1 with no external dependencies, zero `sorry`, and only standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`):
+The [lean/](lean/) directory provides a self-contained Lean 4 formalization of Promo with no external dependencies, zero `sorry`, and only standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`):
 
 - **[Promo/Syntax.lean](lean/Promo/Syntax.lean)** — Alphabet filtering, `><` mode detection, `+-` procedure splitting, and static/dynamic call tokenization.
 - **[Promo/Semantics.lean](lean/Promo/Semantics.lean)** — Exact small-step operational semantics (`step`, `StepN`, `Steps`, `HaltsWith`, `Diverges`, `IBBGe`, `KiLe`).
