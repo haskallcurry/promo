@@ -40,6 +40,7 @@ The [lean/](lean/) directory provides a self-contained Lean 4 formalization of P
 - **[Promo/Evaluator.lean](lean/Promo/Evaluator.lean)** & **[Main.lean](lean/Main.lean)** — Executable sparse-tape evaluator, its soundness proof (`runSmallStep_sound`), and the `promo-lean` CLI.
 - **[Promo/Bounds.lean](lean/Promo/Bounds.lean)** — Exact halting witnesses for every [Busy Beaver lower bound](bounds/busy-beaver.tsv) through length 22, including strict improvements over `6072022` at lengths 15 through 21.
 - **[Promo/Towers.lean](lean/Promo/Towers.lean)** and **[Promo/HyperGrowth.lean](lean/Promo/HyperGrowth.lean)** — Symbolic bounds for the largest outputs, including towers of twos of heights 8, 67 and $2^{126}+132$ at lengths 20, 21 and 22.
+- **[Promo/Exact.lean](lean/Promo/Exact.lean)** — Exact Busy Beaver values for lengths 0 through 8. The proof pairs a witness at each length with an upper bound on every halting iPromo word of that length.
 - **[Promo/Kolmogorov.lean](lean/Promo/Kolmogorov.lean)** — Certified description lengths for all the Busy Beaver witnesses, a balanced-Horner encoder and the uniform bound **Kᵢ(z) ≤ 26 for every integer from 0 to 10,000**.
 - **[Promo/RegisterMachine.lean](lean/Promo/RegisterMachine.lean)** — Shepherdson–Sturgis register machines (`RMProg`), the six-symbol compiler (`translate`) matching [register_translation.py](register_translation.py), the signed-integer wrapper (`translateSigned`) over the canonical `ℤ ↔ ℕ` bijection, and halting/divergence equivalences (`translate_halts_iff`, `translate_diverges_iff`, `translateSigned_halts_iff`, `translateSigned_diverges_iff`).
 - **[Promo/Partrec.lean](lean/Promo/Partrec.lean)** — Kleene partial recursive functions (`PartrecCode`, `PartrecEval`) compiled to register machines and then six-symbol `xPromo`, proving Turing completeness over both `ℕ` (`promo_turing_complete_nat`) and signed `ℤ` (`promo_turing_complete_int`).
@@ -51,6 +52,8 @@ Build and run the Lean 4 project:
 cd lean && lake build
 echo '><#+--#++' | ./.lake/build/bin/promo-lean --input 7
 ```
+
+The exhaustive proofs are a separate target. Run `cd lean && LEAN_NUM_THREADS=1 lake build Promo.Exact` from the project root to verify them. Setting one worker limits concurrent memory use during the search.
 
 ## Example fixtures
 
