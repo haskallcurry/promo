@@ -1,0 +1,541 @@
+import Promo.Shortcuts
+
+namespace Promo.Bounds
+
+/-!
+# Certified Busy Beaver Lower Bounds for Promo v1 (`n = 0..21`)
+
+This module gives machine-checked kernel proofs of `iBB(n) ≥ z` (and hence `Kᵢ(z) ≤ n`)
+for every length `n = 0..21` in `bounds/busy-beaver.tsv`.
+
+In addition to certifying all 22 provisional bounds (including `iBB(21) ≥ 2^256 - 2`),
+we prove strictly stronger bounds for 7 lengths (`n = 10, 11, 15, 16, 17, 18, 19`)
+using the self-calling dynamic-dispatch pattern `>+<@>…`:
+
+| Length | Provisional (`bounds/busy-beaver.tsv`) | Proved Exact Witness | Output |
+|-------:|---------------------------------------:|----------------------|-------:|
+| 0–9    | 0–9                                    | `+^n`                | 0–9    |
+| 10     | 10                                     | `>+<@>+++++`         | **11** |
+| 11     | 12                                     | `>+<@>++++++`        | **13** |
+| 12     | 21                                     | `++#+#+--#+++`       | 21     |
+| 13     | 39                                     | `+#+#+#+--#+++`      | 39     |
+| 14     | 84                                     | `+#+#+#+--#++++`     | 84     |
+| 15     | 155                                    | `>+<@>#+#+--#+++`    | **273** |
+| 16     | 340                                    | `>+<@>#+#+--#++++`   | **1,092** |
+| 17     | 780                                    | `>+<@>#+#+--#+++++`  | **3,255** |
+| 18     | 1,554                                  | `>+<@>#+#+#+--#++++` | **17,684** |
+| 19     | 9,330                                  | `>+<@>#+#+#+--#+++++`| **81,905** |
+| 20     | 2,391,483                              | `++#+#+--#+#@+--#@+++`| 2,391,483 |
+| 21     | `2^256 - 2`                            | `++#+#+#+--#+#@+--#@++`| `2^256 - 2` |
+-/
+
+open Steps
+
+/-! ## Helper: trivial `+^n` witnesses (`n = 0..9`) -/
+
+private theorem plus_repeat_halts (n : Nat) :
+    ExactWitness n (n : Int) := by
+  refine ⟨String.ofList (List.replicate n '+'), ?_, ?_, ?_⟩
+  · -- isIPromo: `+^n` never starts with `><`
+    have hfilt : filterSymbols (String.ofList (List.replicate n '+')) =
+                 List.replicate n Symbol.plus := by
+      unfold filterSymbols
+      rw [String.toList_ofList]
+      induction n with
+      | zero => rfl
+      | succ k ih => simp [List.replicate_succ, Symbol.ofChar?, ih]
+    unfold isIPromo decode decodeSymbols
+    rw [hfilt]
+    cases n with
+    | zero => rfl
+    | succ k => simp [isXMode, List.replicate_succ]
+  · -- progLen = n
+    have hfilt : filterSymbols (String.ofList (List.replicate n '+')) =
+                 List.replicate n Symbol.plus := by
+      unfold filterSymbols
+      rw [String.toList_ofList]
+      induction n with
+      | zero => rfl
+      | succ k ih => simp [List.replicate_succ, Symbol.ofChar?, ih]
+    unfold progLen
+    rw [hfilt, List.length_replicate]
+  · -- HaltsWith
+    have hfilt : filterSymbols (String.ofList (List.replicate n '+')) =
+                 List.replicate n Symbol.plus := by
+      unfold filterSymbols
+      rw [String.toList_ofList]
+      induction n with
+      | zero => rfl
+      | succ k ih => simp [List.replicate_succ, Symbol.ofChar?, ih]
+    have hsplit : ∀ k, splitBodies (List.replicate k Symbol.plus) = [List.replicate k Symbol.plus] := by
+      intro k
+      induction k with
+      | zero => rfl
+      | succ j ih =>
+        cases j with
+        | zero => rfl
+        | succ m =>
+          simp only [List.replicate_succ, splitBodies] at ih ⊢
+          rw [ih]
+    have hparse : ∀ k, parseBody (List.replicate k Symbol.plus) = List.replicate k (.add 1) := by
+      intro k
+      induction k with
+      | zero => rfl
+      | succ j ih =>
+        simp only [List.replicate_succ, parseBody, parseBodyNormal] at ih ⊢
+        rw [ih]
+    have hx : isXMode (List.replicate n Symbol.plus) = false := by
+      cases n <;> simp [isXMode, List.replicate_succ]
+    unfold HaltsWith decode decodeSymbols initConfig getProc?
+    rw [hfilt, hsplit n, hx]
+    simp only [List.map_cons, List.map_nil, hparse n, List.getElem?_cons_zero, Option.getD_some,
+      Tape.init, Bool.false_eq_true, ↓reduceIte]
+    refine ⟨⟨Tape.zero.add 0 (n : Int), 0, []⟩, ?_, rfl, ?_⟩
+    · simpa using Steps.add_ones [List.replicate n (.add 1)] n Tape.zero 0 []
+    · simp [Tape.zero]
+
+theorem exact_0 : ExactWitness 0 0 := plus_repeat_halts 0
+theorem exact_1 : ExactWitness 1 1 := plus_repeat_halts 1
+theorem exact_2 : ExactWitness 2 2 := plus_repeat_halts 2
+theorem exact_3 : ExactWitness 3 3 := plus_repeat_halts 3
+theorem exact_4 : ExactWitness 4 4 := plus_repeat_halts 4
+theorem exact_5 : ExactWitness 5 5 := plus_repeat_halts 5
+theorem exact_6 : ExactWitness 6 6 := plus_repeat_halts 6
+theorem exact_7 : ExactWitness 7 7 := plus_repeat_halts 7
+theorem exact_8 : ExactWitness 8 8 := plus_repeat_halts 8
+theorem exact_9 : ExactWitness 9 9 := plus_repeat_halts 9
+
+/-! ## Helper: self-calling `>+<@> +^k` (`n = 10, 11`, beating provisional bounds) -/
+
+private theorem selfCall_add_run (k : Nat) :
+    let body : Body := [.move 1, .add 1, .move (-1), .dynCall 1, .move 1] ++ List.replicate k (.add 1)
+    let procs : List Body := [body]
+    ∃ t : Tape, Steps procs ⟨Tape.zero, 0, body⟩ ⟨t, 2, []⟩ ∧ t 2 = (2 * k + 1 : Int) := by
+  intro body procs
+  -- Outer proc 0 at head = 0: `> + < @`
+  have h1 : Steps procs ⟨Tape.zero, 0, body⟩
+      ⟨(Tape.zero.add 1 1), 0, .dynCall 1 :: .move 1 :: List.replicate k (.add 1)⟩ := by
+    dsimp only [body, List.cons_append]
+    apply Steps.trans (Steps.move_step _ 0 1 _)
+    apply Steps.trans (Steps.add_step _ 1 1 _)
+    apply Steps.trans (Steps.move_step _ 1 (-1) _)
+    exact Steps.refl _ _
+  let t1 := Tape.zero.add 1 1
+  -- Outer `@`: cell 0 is 0 (proc 0), cell 1 is 1 (nonzero) -> enters proc 0 at head 1!
+  have h2 : Steps procs ⟨t1, 0, .dynCall 1 :: .move 1 :: List.replicate k (.add 1)⟩
+      ⟨t1, 1, body ++ .schedMove 1 :: .move 1 :: List.replicate k (.add 1)⟩ := by
+    apply Steps.dynCall_enter (k := 0)
+    · simp [t1, Tape.zero]
+    · simp [t1, Tape.zero]
+    · rfl
+  -- Inner proc 0 at head = 1: `> + <` sets cell 2 to 1, moves back to head = 1
+  let t2 := t1.add 2 1
+  let outerRest : List Instr := .schedMove 1 :: .move 1 :: List.replicate k (.add 1)
+  have h3 : Steps procs ⟨t1, 1, body ++ outerRest⟩
+      ⟨t2, 1, .dynCall 1 :: .move 1 :: List.replicate k (.add 1) ++ outerRest⟩ := by
+    dsimp only [body]
+    simp only [List.cons_append, List.append_assoc]
+    apply Steps.trans (Steps.move_step t1 1 1 _)
+    apply Steps.trans (Steps.add_step t1 2 1 _)
+    apply Steps.trans (Steps.move_step t2 2 (-1) _)
+    exact Steps.refl _ _
+  -- Inner `@`: cell 1 is 1 (proc 1 absent!) -> skips call, moves to head 2, schedules `<`
+  have h4 : Steps procs ⟨t2, 1, .dynCall 1 :: .move 1 :: List.replicate k (.add 1) ++ outerRest⟩
+      ⟨t2, 2, .schedMove 1 :: .move 1 :: List.replicate k (.add 1) ++ outerRest⟩ := by
+    apply Steps.dynCall_skip_absent (k := 1)
+    · simp [t2, t1, Tape.zero]
+    · rfl
+  -- Inner scheduled `<` returns to 1, then `>` moves to 2, then `+^k` adds k to cell 2!
+  let t3 := t2.add 2 (k : Int)
+  have h5 : Steps procs ⟨t2, 2, .schedMove 1 :: .move 1 :: List.replicate k (.add 1) ++ outerRest⟩
+      ⟨t3, 2, outerRest⟩ := by
+    apply Steps.trans (Steps.schedMove_step t2 2 1 _)
+    apply Steps.trans (Steps.move_step t2 1 1 _)
+    exact Steps.add_ones procs k t2 2 outerRest
+  -- Outer scheduled `<` moves head 2 -> 1, outer `>` moves head 1 -> 2, outer `+^k` adds k to cell 2!
+  let t4 := t3.add 2 (k : Int)
+  have h6 : Steps procs ⟨t3, 2, outerRest⟩ ⟨t4, 2, []⟩ := by
+    dsimp only [outerRest]
+    apply Steps.trans (Steps.schedMove_step t3 2 1 _)
+    apply Steps.trans (Steps.move_step t3 1 1 _)
+    simpa using Steps.add_ones procs k t3 2 []
+  refine ⟨t4, h1.trans (h2.trans (h3.trans (h4.trans (h5.trans h6)))), ?_⟩
+  simp [t4, t3, t2, t1, Tape.zero]
+  omega
+
+theorem exact_10_improved : ExactWitness 10 11 := by
+  refine ⟨">+<@>+++++", rfl, rfl, ?_⟩
+  rcases selfCall_add_run 5 with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 2, []⟩, hsteps, rfl, by simpa using hval⟩
+
+theorem exact_11_improved : ExactWitness 11 13 := by
+  refine ⟨">+<@>++++++", rfl, rfl, ?_⟩
+  rcases selfCall_add_run 6 with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 2, []⟩, hsteps, rfl, by simpa using hval⟩
+
+/-! ## Exact witnesses for `n = 12, 13, 14` (`++#+#+--#+++`, `+#+#+#+--#+++`, `+#+#+#+--#++++`) -/
+
+theorem exact_12 : ExactWitness 12 21 := by
+  refine ⟨"++#+#+--#+++", rfl, rfl, ?_⟩
+  let p := decode "++#+#+--#+++"
+  have hp1 : getProc? p.procs 1 = some (.add (-1) :: .staticCall 1 :: List.replicate 3 (.add 1)) := rfl
+  change ∃ c, Steps p.procs ⟨Tape.zero, 0, [.add 1, .add 1, .staticCall 1, .add 1, .staticCall 1]⟩ c ∧
+    c.pending = [] ∧ c.tape c.head = 21
+  have s1 : Steps p.procs ⟨Tape.zero, 0, [.add 1, .add 1, .staticCall 1, .add 1, .staticCall 1]⟩
+      ⟨((Tape.zero.add 0 1).add 0 1), 0, [.staticCall 1, .add 1, .staticCall 1]⟩ :=
+    (Steps.add_step _ 0 1 _).trans (Steps.add_step _ 0 1 _)
+  let t1 := (Tape.zero.add 0 1).add 0 1
+  have s2 := Steps.mul_proc_spec hp1 2 t1 0 (by simp [t1, Tape.zero]) [.add 1, .staticCall 1]
+  let t2 := t1.set 0 ((3 * 2 : Nat) : Int)
+  have s3 := Steps.add_step (procs := p.procs) t2 0 1 [.staticCall 1]
+  let t3 := t2.add 0 1
+  have s4 := Steps.mul_proc_spec hp1 7 t3 0 (by simp [t3, t2]) []
+  refine ⟨⟨t3.set 0 ((3 * 7 : Nat) : Int), 0, []⟩, s1.trans (s2.trans (s3.trans s4)), rfl, by simp⟩
+
+private theorem mul3_chain_spec (m : Nat) :
+    let body0 : Body := [.add 1, .staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]
+    let body1 : Body := .add (-1) :: .staticCall 1 :: List.replicate m (.add 1)
+    let procs : List Body := [body0, body1]
+    ∃ t : Tape, Steps procs ⟨Tape.zero, 0, body0⟩ ⟨t, 0, []⟩ ∧
+      t 0 = ((m * (m * (m + 1) + 1) : Nat) : Int) := by
+  intro body0 body1 procs
+  have hp1 : getProc? procs 1 = some body1 := rfl
+  have s1 := Steps.add_step (procs := procs) Tape.zero 0 1
+    [.staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]
+  let t1 := Tape.zero.add 0 1
+  have s2 := Steps.mul_proc_spec hp1 1 t1 0 (by simp [t1, Tape.zero])
+    [.add 1, .staticCall 1, .add 1, .staticCall 1]
+  let t2 := t1.set 0 ((m * 1 : Nat) : Int)
+  have s3 := Steps.add_step (procs := procs) t2 0 1 [.staticCall 1, .add 1, .staticCall 1]
+  let t3 := t2.add 0 1
+  have s4 := Steps.mul_proc_spec hp1 (m + 1) t3 0 (by simp [t3, t2]) [.add 1, .staticCall 1]
+  let t4 := t3.set 0 ((m * (m + 1) : Nat) : Int)
+  have s5 := Steps.add_step (procs := procs) t4 0 1 [.staticCall 1]
+  let t5 := t4.add 0 1
+  have s6 := Steps.mul_proc_spec hp1 (m * (m + 1) + 1) t5 0 (by simp [t5, t4]) []
+  refine ⟨t5.set 0 ((m * (m * (m + 1) + 1) : Nat) : Int),
+    s1.trans (s2.trans (s3.trans (s4.trans (s5.trans s6)))), by simp⟩
+
+theorem exact_13 : ExactWitness 13 39 := by
+  refine ⟨"+#+#+#+--#+++", rfl, rfl, ?_⟩
+  rcases mul3_chain_spec 3 with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 0, []⟩, hsteps, rfl, hval⟩
+
+theorem exact_14 : ExactWitness 14 84 := by
+  refine ⟨"+#+#+#+--#++++", rfl, rfl, ?_⟩
+  rcases mul3_chain_spec 4 with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 0, []⟩, hsteps, rfl, hval⟩
+
+/-! ## Improved witnesses for `n = 15..19` (`>+<@>#+#+--# +^m` and `>+<@>#+#+#+--# +^m`) -/
+
+/-- General lemma for `>+<@>` followed by a suffix `suf` that preserves head and maps
+    cell 2 by `f : Nat → Nat`, with procedure 1 multiplying the current cell by `m`. -/
+private theorem selfCall_with_mul_suffix (m : Nat) (suf : Body) (f : Nat → Nat)
+    (hsuf : ∀ (x : Nat) (t : Tape) (rest : List Instr),
+      t 2 = (x : Int) →
+      Steps [[.move 1, .add 1, .move (-1), .dynCall 1, .move 1] ++ suf,
+             .add (-1) :: .staticCall 1 :: List.replicate m (.add 1)]
+        ⟨t, 2, suf ++ rest⟩ ⟨t.set 2 ((f x : Nat) : Int), 2, rest⟩) :
+    let body0 : Body := [.move 1, .add 1, .move (-1), .dynCall 1, .move 1] ++ suf
+    let body1 : Body := .add (-1) :: .staticCall 1 :: List.replicate m (.add 1)
+    let procs : List Body := [body0, body1]
+    ∃ t : Tape, Steps procs ⟨Tape.zero, 0, body0⟩ ⟨t, 2, []⟩ ∧
+      t 2 = ((f (f m) : Nat) : Int) := by
+  intro body0 body1 procs
+  have hp0 : getProc? procs 0 = some body0 := rfl
+  have hp1 : getProc? procs 1 = some body1 := rfl
+  -- Outer `> + <` at head 0 -> cell 1 = 1, head = 0
+  have h1 : Steps procs ⟨Tape.zero, 0, body0⟩
+      ⟨Tape.zero.add 1 1, 0, .dynCall 1 :: .move 1 :: suf⟩ := by
+    dsimp only [body0, List.cons_append]
+    exact (Steps.move_step _ 0 1 _).trans ((Steps.add_step _ 1 1 _).trans (Steps.move_step _ 1 (-1) _))
+  let t1 := Tape.zero.add 1 1
+  -- Outer `@`: cell 0 = 0 -> enters proc 0 at head 1, schedules `<`
+  let outerRest : List Instr := .schedMove 1 :: .move 1 :: suf
+  have h2 : Steps procs ⟨t1, 0, .dynCall 1 :: .move 1 :: suf⟩ ⟨t1, 1, body0 ++ outerRest⟩ := by
+    apply Steps.dynCall_enter (k := 0)
+    · simp [t1, Tape.zero]
+    · simp [t1, Tape.zero]
+    · exact hp0
+  -- Inner `> + <` at head 1 -> cell 2 = 1, head = 1
+  let t2 := t1.add 2 1
+  have h3 : Steps procs ⟨t1, 1, body0 ++ outerRest⟩
+      ⟨t2, 1, .dynCall 1 :: .move 1 :: suf ++ outerRest⟩ := by
+    dsimp only [body0]
+    simp only [List.cons_append, List.append_assoc]
+    exact (Steps.move_step t1 1 1 _).trans ((Steps.add_step t1 2 1 _).trans (Steps.move_step t2 2 (-1) _))
+  -- Inner `@`: cell 1 = 1 -> enters proc 1 on cell 2 (= 1), schedules `<`!
+  let innerRest : List Instr := .schedMove 1 :: .move 1 :: suf ++ outerRest
+  have h4 : Steps procs ⟨t2, 1, .dynCall 1 :: .move 1 :: suf ++ outerRest⟩
+      ⟨t2, 2, body1 ++ innerRest⟩ := by
+    apply Steps.dynCall_enter (k := 1)
+    · simp [t2, t1, Tape.zero]
+    · simp [t2, t1, Tape.zero]
+    · exact hp1
+  -- Inner proc 1 on cell 2 = 1: `add (-1)` -> 0, `staticCall 1` skips, `+^m` -> cell 2 = m!
+  have h5 : Steps procs ⟨t2, 2, body1 ++ innerRest⟩
+      ⟨t2.set 2 (m : Int), 2, innerRest⟩ := by
+    dsimp only [body1]
+    simp only [List.cons_append]
+    apply Steps.trans (Steps.add_step t2 2 (-1) _)
+    have hz : (t2.add 2 (-1)) 2 = 0 := by simp [t2, t1, Tape.zero]
+    apply Steps.trans (Steps.staticCall_skip_zero _ 2 1 _ hz)
+    apply Steps.trans (Steps.add_ones procs m _ 2 innerRest)
+    have ht : ((t2.add 2 (-1)).add 2 (m : Int)) = t2.set 2 (m : Int) := by
+      rw [Tape.add_add_self, Tape.add_eq_set]
+      have hv : t2 2 + (-1 + (m : Int)) = (m : Int) := by simp [t2, t1, Tape.zero]; omega
+      rw [hv]
+    rw [ht]
+    exact Steps.refl _ _
+  let t3 := t2.set 2 (m : Int)
+  -- Inner scheduled `<` -> head 1, inner `>` -> head 2, then inner `suf` -> cell 2 = f m!
+  have h6 : Steps procs ⟨t3, 2, innerRest⟩ ⟨t3.set 2 ((f m : Nat) : Int), 2, outerRest⟩ := by
+    dsimp only [innerRest]
+    apply Steps.trans (Steps.schedMove_step t3 2 1 _)
+    apply Steps.trans (Steps.move_step t3 1 1 _)
+    exact hsuf m t3 outerRest (by simp [t3])
+  let t4 := t3.set 2 ((f m : Nat) : Int)
+  -- Outer scheduled `<` -> head 1, outer `>` -> head 2, then outer `suf` -> cell 2 = f (f m)!
+  have h7 : Steps procs ⟨t4, 2, outerRest⟩ ⟨t4.set 2 ((f (f m) : Nat) : Int), 2, []⟩ := by
+    dsimp only [outerRest]
+    apply Steps.trans (Steps.schedMove_step t4 2 1 _)
+    apply Steps.trans (Steps.move_step t4 1 1 _)
+    simpa using hsuf (f m) t4 [] (by simp [t4])
+  refine ⟨t4.set 2 ((f (f m) : Nat) : Int),
+    h1.trans (h2.trans (h3.trans (h4.trans (h5.trans (h6.trans h7))))), by simp⟩
+
+private theorem suf_hash_plus_hash (m : Nat) :
+    let suf : Body := [.staticCall 1, .add 1, .staticCall 1]
+    let procs : List Body :=
+      [[.move 1, .add 1, .move (-1), .dynCall 1, .move 1] ++ suf,
+       .add (-1) :: .staticCall 1 :: List.replicate m (.add 1)]
+    ∀ (x : Nat) (t : Tape) (rest : List Instr), t 2 = (x : Int) →
+      Steps procs ⟨t, 2, suf ++ rest⟩ ⟨t.set 2 ((m * (m * x + 1) : Nat) : Int), 2, rest⟩ := by
+  intro suf procs x t rest hx
+  have hp1 : getProc? procs 1 = some (.add (-1) :: .staticCall 1 :: List.replicate m (.add 1)) := rfl
+  dsimp only [suf, List.cons_append, List.nil_append]
+  apply Steps.trans (Steps.mul_proc_spec hp1 x t 2 hx (.add 1 :: .staticCall 1 :: rest))
+  apply Steps.trans (Steps.add_step _ 2 1 (.staticCall 1 :: rest))
+  have hx2 : ((t.set 2 ((m * x : Nat) : Int)).add 2 1) 2 = ((m * x + 1 : Nat) : Int) := by simp
+  apply Steps.trans (Steps.mul_proc_spec hp1 (m * x + 1) _ 2 hx2 rest)
+  have ht : (((t.set 2 ((m * x : Nat) : Int)).add 2 1).set 2 ((m * (m * x + 1) : Nat) : Int)) =
+            t.set 2 ((m * (m * x + 1) : Nat) : Int) := by
+    simp [Tape.add_eq_set, Tape.set_set_self]
+  rw [ht]
+  exact Steps.refl _ _
+
+private theorem suf_hash_plus_hash_plus_hash (m : Nat) :
+    let suf : Body := [.staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]
+    let procs : List Body :=
+      [[.move 1, .add 1, .move (-1), .dynCall 1, .move 1] ++ suf,
+       .add (-1) :: .staticCall 1 :: List.replicate m (.add 1)]
+    ∀ (x : Nat) (t : Tape) (rest : List Instr), t 2 = (x : Int) →
+      Steps procs ⟨t, 2, suf ++ rest⟩
+        ⟨t.set 2 ((m * (m * (m * x + 1) + 1) : Nat) : Int), 2, rest⟩ := by
+  intro suf procs x t rest hx
+  have hp1 : getProc? procs 1 = some (.add (-1) :: .staticCall 1 :: List.replicate m (.add 1)) := rfl
+  dsimp only [suf, List.cons_append, List.nil_append]
+  apply Steps.trans (Steps.mul_proc_spec hp1 x t 2 hx
+    (.add 1 :: .staticCall 1 :: .add 1 :: .staticCall 1 :: rest))
+  apply Steps.trans (Steps.add_step _ 2 1 (.staticCall 1 :: .add 1 :: .staticCall 1 :: rest))
+  have hx2 : ((t.set 2 ((m * x : Nat) : Int)).add 2 1) 2 = ((m * x + 1 : Nat) : Int) := by simp
+  apply Steps.trans (Steps.mul_proc_spec hp1 (m * x + 1) _ 2 hx2 (.add 1 :: .staticCall 1 :: rest))
+  apply Steps.trans (Steps.add_step _ 2 1 (.staticCall 1 :: rest))
+  have hx3 : ((((t.set 2 ((m * x : Nat) : Int)).add 2 1).set 2
+      ((m * (m * x + 1) : Nat) : Int)).add 2 1) 2 = ((m * (m * x + 1) + 1 : Nat) : Int) := by simp
+  apply Steps.trans (Steps.mul_proc_spec hp1 (m * (m * x + 1) + 1) _ 2 hx3 rest)
+  have ht : (((((t.set 2 ((m * x : Nat) : Int)).add 2 1).set 2
+      ((m * (m * x + 1) : Nat) : Int)).add 2 1).set 2
+      ((m * (m * (m * x + 1) + 1) : Nat) : Int)) =
+      t.set 2 ((m * (m * (m * x + 1) + 1) : Nat) : Int) := by
+    simp [Tape.add_eq_set, Tape.set_set_self]
+  rw [ht]
+  exact Steps.refl _ _
+
+theorem exact_15_improved : ExactWitness 15 273 := by
+  refine ⟨">+<@>#+#+--#+++", rfl, rfl, ?_⟩
+  rcases selfCall_with_mul_suffix 3 [.staticCall 1, .add 1, .staticCall 1]
+    (fun x => 3 * (3 * x + 1)) (suf_hash_plus_hash 3) with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 2, []⟩, hsteps, rfl, hval⟩
+
+theorem exact_16_improved : ExactWitness 16 1092 := by
+  refine ⟨">+<@>#+#+--#++++", rfl, rfl, ?_⟩
+  rcases selfCall_with_mul_suffix 4 [.staticCall 1, .add 1, .staticCall 1]
+    (fun x => 4 * (4 * x + 1)) (suf_hash_plus_hash 4) with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 2, []⟩, hsteps, rfl, hval⟩
+
+theorem exact_17_improved : ExactWitness 17 3255 := by
+  refine ⟨">+<@>#+#+--#+++++", rfl, rfl, ?_⟩
+  rcases selfCall_with_mul_suffix 5 [.staticCall 1, .add 1, .staticCall 1]
+    (fun x => 5 * (5 * x + 1)) (suf_hash_plus_hash 5) with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 2, []⟩, hsteps, rfl, hval⟩
+
+theorem exact_18_improved : ExactWitness 18 17684 := by
+  refine ⟨">+<@>#+#+#+--#++++", rfl, rfl, ?_⟩
+  rcases selfCall_with_mul_suffix 4 [.staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]
+    (fun x => 4 * (4 * (4 * x + 1) + 1)) (suf_hash_plus_hash_plus_hash 4) with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 2, []⟩, hsteps, rfl, hval⟩
+
+theorem exact_19_improved : ExactWitness 19 81905 := by
+  refine ⟨">+<@>#+#+#+--#+++++", rfl, rfl, ?_⟩
+  rcases selfCall_with_mul_suffix 5 [.staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]
+    (fun x => 5 * (5 * (5 * x + 1) + 1)) (suf_hash_plus_hash_plus_hash 5) with ⟨t, hsteps, hval⟩
+  exact ⟨⟨t, 2, []⟩, hsteps, rfl, hval⟩
+
+/-! ## Exponential Busy Beaver witnesses (`n = 20` and `n = 21`: `2^256 - 2`) -/
+
+theorem exact_20 : ExactWitness 20 2391483 := by
+  refine ⟨"++#+#+--#+#@+--#@+++", rfl, rfl, ?_⟩
+  let p := decode "++#+#+--#+#@+--#@+++"
+  have hp1 : getProc? p.procs 1 = some [.add (-1), .staticCall 1, .add 1, .staticCall 2] := rfl
+  have hp2 : getProc? p.procs 2 = some (.add (-1) :: .staticCall 2 :: List.replicate 3 (.add 1)) := rfl
+  have hmul : ∀ (y : Nat) (t : Tape) (h : Int) (rest : List Instr), t h = (y : Int) →
+      Steps p.procs ⟨t, h, .staticCall 2 :: rest⟩ ⟨t.set h ((3 * y : Nat) : Int), h, rest⟩ :=
+    fun y t h rest hy => Steps.mul_proc_spec hp2 y t h hy rest
+  change ∃ c, Steps p.procs ⟨Tape.zero, 0, [.add 1, .add 1, .staticCall 1, .add 1, .staticCall 1]⟩ c ∧
+    c.pending = [] ∧ c.tape c.head = 2391483
+  have s1 : Steps p.procs ⟨Tape.zero, 0, [.add 1, .add 1, .staticCall 1, .add 1, .staticCall 1]⟩
+      ⟨(Tape.zero.add 0 1).add 0 1, 0, [.staticCall 1, .add 1, .staticCall 1]⟩ :=
+    (Steps.add_step _ 0 1 _).trans (Steps.add_step _ 0 1 _)
+  let t1 := (Tape.zero.add 0 1).add 0 1
+  have s2 := Steps.affine_proc_spec hp1 hmul 2 t1 0 (by simp [t1, Tape.zero]) [.add 1, .staticCall 1]
+  let t2 := t1.set 0 ((iterAffine 3 2 : Nat) : Int)
+  have s3 := Steps.add_step (procs := p.procs) t2 0 1 [.staticCall 1]
+  let t3 := t2.add 0 1
+  have s4 := Steps.affine_proc_spec hp1 hmul 13 t3 0 (by simp [t3, t2, iterAffine]) []
+  refine ⟨⟨t3.set 0 ((iterAffine 3 13 : Nat) : Int), 0, []⟩,
+    s1.trans (s2.trans (s3.trans s4)), rfl, by decide⟩
+
+/-- The documented 21-character witness `++#+#+#+--#+#@+--#@++` outputs exactly `2^256 - 2`. -/
+def bb21Target : Int :=
+  115792089237316195423570985008687907853269984665640564039457584007913129639934
+
+theorem exact_21 : ExactWitness 21 bb21Target := by
+  refine ⟨"++#+#+#+--#+#@+--#@++", rfl, rfl, ?_⟩
+  let p := decode "++#+#+#+--#+#@+--#@++"
+  have hp1 : getProc? p.procs 1 = some [.add (-1), .staticCall 1, .add 1, .staticCall 2] := rfl
+  have hp2 : getProc? p.procs 2 = some (.add (-1) :: .staticCall 2 :: List.replicate 2 (.add 1)) := rfl
+  have hmul : ∀ (y : Nat) (t : Tape) (h : Int) (rest : List Instr), t h = (y : Int) →
+      Steps p.procs ⟨t, h, .staticCall 2 :: rest⟩ ⟨t.set h ((2 * y : Nat) : Int), h, rest⟩ :=
+    fun y t h rest hy => Steps.mul_proc_spec hp2 y t h hy rest
+  change ∃ c, Steps p.procs
+      ⟨Tape.zero, 0, [.add 1, .add 1, .staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]⟩ c ∧
+    c.pending = [] ∧ c.tape c.head = bb21Target
+  -- 0 -> 2
+  have s1 : Steps p.procs
+      ⟨Tape.zero, 0, [.add 1, .add 1, .staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]⟩
+      ⟨(Tape.zero.add 0 1).add 0 1, 0,
+       [.staticCall 1, .add 1, .staticCall 1, .add 1, .staticCall 1]⟩ :=
+    (Steps.add_step _ 0 1 _).trans (Steps.add_step _ 0 1 _)
+  let t1 := (Tape.zero.add 0 1).add 0 1
+  -- 2 -> iterAffine 2 2 = 6
+  have s2 := Steps.affine_proc_spec hp1 hmul 2 t1 0 (by simp [t1, Tape.zero])
+    [.add 1, .staticCall 1, .add 1, .staticCall 1]
+  let t2 := t1.set 0 ((iterAffine 2 2 : Nat) : Int)
+  -- 6 -> 7
+  have s3 := Steps.add_step (procs := p.procs) t2 0 1 [.staticCall 1, .add 1, .staticCall 1]
+  let t3 := t2.add 0 1
+  -- 7 -> iterAffine 2 7 = 254
+  have s4 := Steps.affine_proc_spec hp1 hmul 7 t3 0 (by simp [t3, t2, iterAffine])
+    [.add 1, .staticCall 1]
+  let t4 := t3.set 0 ((iterAffine 2 7 : Nat) : Int)
+  -- 254 -> 255
+  have s5 := Steps.add_step (procs := p.procs) t4 0 1 [.staticCall 1]
+  let t5 := t4.add 0 1
+  -- 255 -> iterAffine 2 255 = 2^256 - 2
+  have h255 : t5 0 = (255 : Int) := by
+    have h7 : iterAffine 2 7 = 254 := by
+      rw [iterAffine_two_eq]
+      decide
+    simp [t5, t4, h7]
+  have s6 := Steps.affine_proc_spec hp1 hmul 255 t5 0 h255 []
+  refine ⟨⟨t5.set 0 ((iterAffine 2 255 : Nat) : Int), 0, []⟩,
+    s1.trans (s2.trans (s3.trans (s4.trans (s5.trans s6)))), rfl, ?_⟩
+  simp only [Tape.set_self, iterAffine_two_eq]
+  decide
+
+theorem iBB_21_ge_two_pow_256_sub_2 : IBBGe 21 ((2 : Int) ^ 256 - 2) := by
+  have heq : (2 : Int) ^ 256 - 2 = bb21Target := by decide
+  rw [heq]
+  exact exact_21.toIBBGe
+
+theorem ki_two_pow_256_sub_2_le_21 : KiLe ((2 : Int) ^ 256 - 2) 21 := by
+  have heq : (2 : Int) ^ 256 - 2 = bb21Target := by decide
+  rw [heq]
+  exact exact_21.toKiLe
+
+/-! ## Complete table of all 22 Busy Beaver lower bounds (`bounds/busy-beaver.tsv`) -/
+
+/-- The 22 provisional lower bounds listed in `bounds/busy-beaver.tsv`. -/
+def provisionalBusyBeaverTable : List (Nat × Int) :=
+  [ (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8), (9, 9),
+    (10, 10), (11, 12), (12, 21), (13, 39), (14, 84), (15, 155), (16, 340),
+    (17, 780), (18, 1554), (19, 9330), (20, 2391483), (21, bb21Target) ]
+
+/-- Our improved certified lower bounds for lengths `0..21`. -/
+def certifiedBusyBeaverTable : List (Nat × Int) :=
+  [ (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8), (9, 9),
+    (10, 11), (11, 13), (12, 21), (13, 39), (14, 84), (15, 273), (16, 1092),
+    (17, 3255), (18, 17684), (19, 81905), (20, 2391483), (21, bb21Target) ]
+
+/-- Every row `(n, z)` in `certifiedBusyBeaverTable` has a verified exact length-`n` witness. -/
+theorem all_certified_exact_witnesses :
+    ∀ entry ∈ certifiedBusyBeaverTable, ExactWitness entry.1 entry.2 := by
+  intro entry hmem
+  simp only [certifiedBusyBeaverTable, List.mem_cons, List.not_mem_nil, or_false] at hmem
+  rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact exact_0
+  · exact exact_1
+  · exact exact_2
+  · exact exact_3
+  · exact exact_4
+  · exact exact_5
+  · exact exact_6
+  · exact exact_7
+  · exact exact_8
+  · exact exact_9
+  · exact exact_10_improved
+  · exact exact_11_improved
+  · exact exact_12
+  · exact exact_13
+  · exact exact_14
+  · exact exact_15_improved
+  · exact exact_16_improved
+  · exact exact_17_improved
+  · exact exact_18_improved
+  · exact exact_19_improved
+  · exact exact_20
+  · exact exact_21
+
+/-- Every row `(n, z)` in `bounds/busy-beaver.tsv` holds: `iBB(n) ≥ z`. -/
+theorem all_provisional_busy_beaver_lower_bounds :
+    ∀ entry ∈ provisionalBusyBeaverTable, IBBGe entry.1 entry.2 := by
+  intro entry hmem
+  simp only [provisionalBusyBeaverTable, List.mem_cons, List.not_mem_nil, or_false] at hmem
+  rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact exact_0.toIBBGe
+  · exact exact_1.toIBBGe
+  · exact exact_2.toIBBGe
+  · exact exact_3.toIBBGe
+  · exact exact_4.toIBBGe
+  · exact exact_5.toIBBGe
+  · exact exact_6.toIBBGe
+  · exact exact_7.toIBBGe
+  · exact exact_8.toIBBGe
+  · exact exact_9.toIBBGe
+  · exact exact_10_improved.toIBBGe_of_le (by omega)
+  · exact exact_11_improved.toIBBGe_of_le (by omega)
+  · exact exact_12.toIBBGe
+  · exact exact_13.toIBBGe
+  · exact exact_14.toIBBGe
+  · exact exact_15_improved.toIBBGe_of_le (by omega)
+  · exact exact_16_improved.toIBBGe_of_le (by omega)
+  · exact exact_17_improved.toIBBGe_of_le (by omega)
+  · exact exact_18_improved.toIBBGe_of_le (by omega)
+  · exact exact_19_improved.toIBBGe_of_le (by omega)
+  · exact exact_20.toIBBGe
+  · exact exact_21.toIBBGe
+
+end Promo.Bounds

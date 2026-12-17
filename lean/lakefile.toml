@@ -1,0 +1,10 @@
+name = "promo"
+version = "0.1.0"
+defaultTargets = ["Promo", "promo-lean"]
+
+[[lean_lib]]
+name = "Promo"
+
+[[lean_exe]]
+name = "promo-lean"
+root = "Main"
