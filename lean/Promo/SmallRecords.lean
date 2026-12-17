@@ -7,7 +7,7 @@ open Steps (iterAffine)
 private def recordMain : Body :=
   [.staticCall 1, .add 1, .add 1, .staticCall 1]
 
-private def recordProc (m : Nat) : Body :=
+def recordProc (m : Nat) : Body :=
   .add (-1) :: .move (-1) :: .dynCall 1 :: .add 1 :: .move 1 :: .staticCall 1 ::
     List.replicate m (.add 1)
 
@@ -107,7 +107,7 @@ private theorem finish_frame (m selector value : Nat) (hselector : 1 ≤ selecto
   rw [Nat.mul_succ]
   exact add_to_value _ _ m rest
 
-private def selectorAfterDispatch (m : Nat) : Nat → Nat
+def selectorAfterDispatch (m : Nat) : Nat → Nat
   | 0 => 1
   | value + 1 => selectorAfterDispatch m value + 1 + iterAffine m value
 

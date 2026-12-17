@@ -1,4 +1,6 @@
+import Promo.DriftGrowth
 import Promo.HyperGrowth
+import Promo.NestedGrowth
 import Promo.Selector
 import Promo.SmallRecords
 
@@ -10,9 +12,8 @@ namespace Promo.Bounds
 Each row `(n, z)` of `certifiedBusyBeaverTable` has an exact length-`n` iPromo
 witness returning `z`. This implies `iBB(n) ≥ z` and `Kᵢ(z) ≤ n`.
 
-The length-16 witness comes from `Promo.Selector`. At length 17 the witness is
-`>+<@+@@+--#<#>+++`, which outputs `3^52`. Lengths 18 and 19 use the family from
-`Promo.Towers`. Lengths 20 through 22 use the recursive response from `Promo.Hyper`.
+Lengths 15 and 16 use the family from `Promo.DriftRecords`. Lengths 17 through 22
+use the family from `Promo.NestedRecords`, with a second dynamic dispatch from length 20.
 -/
 
 open Steps
@@ -473,6 +474,28 @@ theorem exact_20_record : ExactWitness 20 (Hyper.output20 : Int) := Hyper.exact_
 theorem exact_21_record : ExactWitness 21 (Hyper.output21 : Int) := Hyper.exact_21_hyper
 theorem exact_22_record : ExactWitness 22 (Hyper.output22 : Int) := Hyper.exact_22_hyper
 
+/-! ## Witnesses from `Promo.DriftRecords` -/
+
+theorem exact_15_drift : ExactWitness 15 268435428 := by
+  have h := DriftRecords.exact_witness 0
+  rw [show (0 : Nat) + 2 = 2 from rfl, DriftRecords.output_two] at h
+  exact h
+
+theorem exact_16_drift : ExactWitness 16 (DriftRecords.output 3 : Int) := DriftRecords.exact_witness 1
+theorem exact_17_drift : ExactWitness 17 (DriftRecords.output 4 : Int) := DriftRecords.exact_witness 2
+theorem exact_18_drift : ExactWitness 18 (DriftRecords.output 5 : Int) := DriftRecords.exact_witness 3
+theorem exact_19_drift : ExactWitness 19 (DriftRecords.output 6 : Int) := DriftRecords.exact_witness 4
+theorem exact_20_drift : ExactWitness 20 (DriftRecords.output 7 : Int) := DriftRecords.exact_witness 5
+
+/-! ## Witnesses from `Promo.NestedRecords` -/
+
+theorem exact_17_nested : ExactWitness 17 (NestedRecords.output 1 : Int) := NestedRecords.exact_witness 0
+theorem exact_18_nested : ExactWitness 18 (NestedRecords.output 2 : Int) := NestedRecords.exact_witness 1
+theorem exact_19_nested : ExactWitness 19 (NestedRecords.output 3 : Int) := NestedRecords.exact_witness 2
+theorem exact_20_nested : ExactWitness 20 (NestedRecords.outputTwice 1 : Int) := NestedRecords.exact_witness_twice 0
+theorem exact_21_nested : ExactWitness 21 (NestedRecords.outputTwice 2 : Int) := NestedRecords.exact_witness_twice 1
+theorem exact_22_nested : ExactWitness 22 (NestedRecords.outputTwice 3 : Int) := NestedRecords.exact_witness_twice 2
+
 /-! ## Strict improvements over the preceding certified bounds -/
 
 theorem record_15_gt_previous : (273 : Int) < 1092 := by decide
@@ -501,6 +524,60 @@ theorem record_21_gt_previous : bb21Target < (Hyper.output21 : Int) := by
   rw [show bb21Target = (2 : Int) ^ 256 - 2 by decide]
   exact Hyper.two_pow_256_sub_two_lt_output21
 
+/-! ## Strict improvements over the records at `336ef89` -/
+
+theorem record_15_gt_upstream : (1092 : Int) < 268435428 := by
+  have h := DriftRecords.old_output15_lt_output_two
+  rw [DriftRecords.output_two] at h
+  exact Int.ofNat_lt.mpr h
+
+theorem record_16_gt_upstream : (265716 : Int) < (DriftRecords.output 3 : Int) :=
+  Int.ofNat_lt.mpr DriftRecords.old_output16_lt_output_three
+
+private theorem upstream_lt_nested {k x : Nat} (hk : 1 ≤ k) (h : x < DriftRecords.output (k + 3)) :
+    (x : Int) < (NestedRecords.output k : Int) :=
+  Int.ofNat_lt.mpr (Nat.lt_trans h (NestedRecords.drift_output_lt_output hk))
+
+theorem record_17_gt_upstream : (3 : Int) ^ 52 < (NestedRecords.output 1 : Int) := by
+  have h := upstream_lt_nested (k := 1) (by decide) DriftRecords.three_pow_52_lt_output_four
+  rw [Int.natCast_pow] at h
+  exact h
+
+theorem record_18_gt_upstream : (Towers.output 2 0 : Int) < (NestedRecords.output 2 : Int) :=
+  upstream_lt_nested (k := 2) (by decide) DriftRecords.tower_output_2_0_lt_output_five
+
+theorem record_19_gt_upstream : (Towers.output 3 0 : Int) < (NestedRecords.output 3 : Int) :=
+  upstream_lt_nested (k := 3) (by decide) DriftRecords.tower_output_3_0_lt_output_six
+
+theorem record_20_gt_upstream : (Hyper.output20 : Int) < (NestedRecords.outputTwice 1 : Int) :=
+  Int.ofNat_lt.mpr (Nat.lt_trans DriftRecords.hyper_output20_lt_output_seven
+    (NestedRecords.drift_output_lt_output_twice (k := 1) (by decide)))
+
+theorem record_21_gt_upstream : (Hyper.output21 : Int) < (NestedRecords.outputTwice 2 : Int) :=
+  Int.ofNat_lt.mpr (NestedRecords.hyper_output21_lt_output_twice (k := 2) (by decide))
+
+theorem record_22_gt_upstream : (Hyper.output22 : Int) < (NestedRecords.outputTwice 3 : Int) :=
+  Int.ofNat_lt.mpr (NestedRecords.hyper_output22_lt_output_twice (k := 3) (by decide))
+
+private theorem selector_sub_56_eq_pow (n : Nat) (hn : 56 ≤ 2 ^ n) :
+    (DriftRecords.a (2 ^ n - 56) : Int) = (2 : Int) ^ (2 ^ n - 55) - (2 : Int) ^ n + 55 := by
+  let b := 2 ^ n - 56
+  have hb : b + 1 = 2 ^ n - 55 := by omega
+  have hpow : b + 1 < 2 ^ (b + 1) := Nat.lt_pow_self (by decide)
+  have hcast : (b : Int) = (2 : Int) ^ n - 56 := by
+    dsimp only [b]
+    rw [Int.ofNat_sub hn, Int.natCast_pow]
+    rfl
+  change (DriftRecords.a b : Int) = _
+  rw [DriftRecords.a_eq_pow, Int.ofNat_sub (show b ≤ 2 ^ (b + 1) - 1 by omega),
+    Int.ofNat_sub (show 1 ≤ 2 ^ (b + 1) by omega), Int.natCast_pow 2 (b + 1), hb, hcast]
+  have hadd (x y : Int) : x - 1 - (y - 56) = x - y + 55 := by omega
+  exact hadd ((2 : Int) ^ (2 ^ n - 55)) ((2 : Int) ^ n)
+
+theorem record_16_output_eq :
+    (DriftRecords.output 3 : Int) = (2 : Int) ^ (2 ^ 60 - 55) - (2 : Int) ^ 60 + 55 :=
+  (congrArg Int.ofNat DriftRecords.output_three).trans (selector_sub_56_eq_pow 60 (by decide))
+
 /-! ## Tables of Busy Beaver lower bounds -/
 
 /-- The original provisional lower bounds for lengths `0..21`. -/
@@ -509,12 +586,13 @@ def provisionalBusyBeaverTable : List (Nat × Int) :=
     (10, 10), (11, 12), (12, 21), (13, 39), (14, 84), (15, 155), (16, 340),
     (17, 780), (18, 1554), (19, 9330), (20, 2391483), (21, bb21Target) ]
 
-/-- Certified lower bounds for lengths `0..22`. The tower entries are symbolic. -/
+/-- Certified lower bounds for lengths `0..22`, with symbolic entries above length 15. -/
 noncomputable def certifiedBusyBeaverTable : List (Nat × Int) :=
   [ (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8), (9, 9),
-    (10, 11), (11, 13), (12, 21), (13, 39), (14, 84), (15, 1092), (16, 265716),
-    (17, 3 ^ 52), (18, Towers.output 2 0), (19, Towers.output 3 0),
-    (20, Hyper.output20), (21, Hyper.output21), (22, Hyper.output22) ]
+    (10, 11), (11, 13), (12, 21), (13, 39), (14, 84), (15, 268435428),
+    (16, DriftRecords.output 3), (17, NestedRecords.output 1), (18, NestedRecords.output 2),
+    (19, NestedRecords.output 3), (20, NestedRecords.outputTwice 1),
+    (21, NestedRecords.outputTwice 2), (22, NestedRecords.outputTwice 3) ]
 
 /-- Every row `(n, z)` in `certifiedBusyBeaverTable` has a verified exact length-`n` witness. -/
 theorem all_certified_exact_witnesses :
@@ -538,14 +616,14 @@ theorem all_certified_exact_witnesses :
   · exact exact_12
   · exact exact_13
   · exact exact_14
-  · exact exact_15_record
-  · exact exact_16_record
-  · exact exact_17_record
-  · exact exact_18_record
-  · exact exact_19_record
-  · exact exact_20_record
-  · exact exact_21_record
-  · exact exact_22_record
+  · exact exact_15_drift
+  · exact exact_16_drift
+  · exact exact_17_nested
+  · exact exact_18_nested
+  · exact exact_19_nested
+  · exact exact_20_nested
+  · exact exact_21_nested
+  · exact exact_22_nested
 
 theorem all_certified_busy_beaver_lower_bounds :
     ∀ entry ∈ certifiedBusyBeaverTable, IBBGe entry.1 entry.2 :=

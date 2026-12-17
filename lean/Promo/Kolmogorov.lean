@@ -1,4 +1,5 @@
 import Promo.Bounds
+import Promo.SmallUpper
 
 namespace Promo.Kolmogorov
 
@@ -9,7 +10,9 @@ This module establishes machine-checked kernel proofs of `Kᵢ(z) ≤ n` (`KiLe 
 
 1. **Direct bounds from Busy Beaver and Selector witnesses**, including:
    - `Kᵢ(11) ≤ 10` (`>+<@>+++++`), `Kᵢ(13) ≤ 11` (`>+<@>++++++`)
+   - `Kᵢ(12) ≤ 11` (`>++<@>+++++`)
    - `Kᵢ(1092) ≤ 15` (`#++#+--<@+>#+++`)
+   - `Kᵢ(268435428) ≤ 15` (`#++#<+--<@+>#++`)
    - `Kᵢ(2548) ≤ 16` (`+#-#+--#++<+@->+`), `Kᵢ(3069) ≤ 16` (`++#+#+--#+<+@->+`),
      `Kᵢ(8188) ≤ 16` (`++#-#+--#++<+@->`), `Kᵢ(265716) ≤ 16` (`+#+#+--#+++<+@->`)
    - `Kᵢ(9837) ≤ 17` (`+#--#+--#+++<+@->`), `Kᵢ(2391483) ≤ 17` (`++#+#+--#<+@->+++`)
@@ -26,12 +29,22 @@ open Promo.Bounds
 /-! ## Certified bounds from Busy Beaver witnesses -/
 
 theorem ki_11_le_10 : KiLe 11 10 := exact_10_improved.toKiLe
+
+theorem exact_11_twelve : ExactWitness 11 12 := by
+  let src := ">++<@>+++++"
+  let p := decode src
+  have h : SmallUpper.haltWithin p.procs 24 ⟨[], 0, (getProc? p.procs 0).getD []⟩ = some 12 := rfl
+  obtain ⟨n, c, hs, hp, ho⟩ := SmallUpper.haltWithin_sound h
+  exact ⟨src, rfl, rfl, c, ⟨n, hs⟩, hp, ho⟩
+
+theorem ki_12_le_11 : KiLe 12 11 := exact_11_twelve.toKiLe
 theorem ki_13_le_11 : KiLe 13 11 := exact_11_improved.toKiLe
 theorem ki_21_le_12 : KiLe 21 12 := exact_12.toKiLe
 theorem ki_39_le_13 : KiLe 39 13 := exact_13.toKiLe
 theorem ki_84_le_14 : KiLe 84 14 := exact_14.toKiLe
 theorem ki_273_le_15 : KiLe 273 15 := exact_15_improved.toKiLe
 theorem ki_1092_le_15 : KiLe 1092 15 := exact_15_record.toKiLe
+theorem ki_268435428_le_15 : KiLe 268435428 15 := exact_15_drift.toKiLe
 theorem ki_1092_le_16 : KiLe 1092 16 := exact_16_improved.toKiLe
 theorem ki_21844_le_16 : KiLe 21844 16 := exact_16_intermediate.toKiLe
 theorem ki_265716_le_16 : KiLe 265716 16 := exact_16_record.toKiLe
@@ -43,9 +56,21 @@ theorem ki_two_pow_256_sub_2_le_18 : KiLe ((2 : Int) ^ 256 - 2) 18 :=
 theorem ki_81905_le_19 : KiLe 81905 19 := exact_19_improved.toKiLe
 theorem ki_2391483_le_20 : KiLe 2391483 20 := exact_20.toKiLe
 theorem ki_bb21_le_21 : KiLe bb21Target 21 := exact_21.toKiLe
+theorem ki_drift_output_three_le_16 : KiLe (DriftRecords.output 3 : Int) 16 := exact_16_drift.toKiLe
+theorem ki_drift_output_four_le_17 : KiLe (DriftRecords.output 4 : Int) 17 := exact_17_drift.toKiLe
+theorem ki_drift_output_five_le_18 : KiLe (DriftRecords.output 5 : Int) 18 := exact_18_drift.toKiLe
+theorem ki_drift_output_six_le_19 : KiLe (DriftRecords.output 6 : Int) 19 := exact_19_drift.toKiLe
+theorem ki_drift_output_seven_le_20 : KiLe (DriftRecords.output 7 : Int) 20 := exact_20_drift.toKiLe
 theorem ki_hyper_output20_le_20 : KiLe (Hyper.output20 : Int) 20 := exact_20_record.toKiLe
 theorem ki_hyper_output21_le_21 : KiLe (Hyper.output21 : Int) 21 := exact_21_record.toKiLe
 theorem ki_hyper_output22_le_22 : KiLe (Hyper.output22 : Int) 22 := exact_22_record.toKiLe
+
+theorem ki_nested_output_one_le_17 : KiLe (NestedRecords.output 1 : Int) 17 := exact_17_nested.toKiLe
+theorem ki_nested_output_two_le_18 : KiLe (NestedRecords.output 2 : Int) 18 := exact_18_nested.toKiLe
+theorem ki_nested_output_three_le_19 : KiLe (NestedRecords.output 3 : Int) 19 := exact_19_nested.toKiLe
+theorem ki_nested_output_twice_one_le_20 : KiLe (NestedRecords.outputTwice 1 : Int) 20 := exact_20_nested.toKiLe
+theorem ki_nested_output_twice_two_le_21 : KiLe (NestedRecords.outputTwice 2 : Int) 21 := exact_21_nested.toKiLe
+theorem ki_nested_output_twice_three_le_22 : KiLe (NestedRecords.outputTwice 3 : Int) 22 := exact_22_nested.toKiLe
 
 theorem all_certified_kolmogorov_bounds :
     ∀ entry ∈ certifiedBusyBeaverTable, KiLe entry.2 entry.1 := by

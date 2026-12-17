@@ -1,3 +1,4 @@
+import csv
 import math
 from pathlib import Path
 import unittest
@@ -6,6 +7,7 @@ from promo import decode, evaluate
 
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+BOUNDS_DIR = Path(__file__).resolve().parent / "bounds"
 
 
 def run(source, value=0, limit=200):
@@ -68,6 +70,41 @@ class PromoTests(unittest.TestCase):
                 self.assertEqual(len(word), length)
                 self.assertFalse(decode(word).x_mode)
                 self.assertEqual(run(word, limit=410_000).output, output)
+
+    def test_small_drift(self):
+        # One trailing plus keeps the leftward recursion small enough to run.
+        for k, expected in ((2, 29), (3, 3404)):
+            with self.subTest(k=k):
+                result = run("#" + "+" * k + "#<+--<@+>#+", limit=20_000)
+                self.assertEqual((result.status, result.head, result.output),
+                                 ("halted", -k, expected))
+
+    def test_busy_beaver_table(self):
+        with (BOUNDS_DIR / "busy-beaver.tsv").open(newline="") as file:
+            rows = list(csv.DictReader(file, delimiter="\t"))
+        self.assertGreaterEqual(len(rows), 23)
+        for n, row in enumerate(rows):
+            with self.subTest(length=n):
+                word = row["witness"]
+                self.assertEqual(int(row["length"]), n)
+                self.assertEqual(len(word), n)
+                self.assertTrue(set(word) <= set("+-<>#@"))
+                self.assertFalse(decode(word).x_mode)
+                self.assertTrue(row["credit"])
+                if n <= 14:
+                    result = run(word, limit=1_000)
+                    self.assertEqual(result.output, int(row["reported_output"]))
+
+    def test_positive_entry_of_large_witnesses(self):
+        # Enter main on 1 to exercise the base cases. Lean checks the full
+        # input-free outputs symbolically.
+        with (BOUNDS_DIR / "busy-beaver.tsv").open(newline="") as file:
+            rows = list(csv.DictReader(file, delimiter="\t"))
+        for n, expected in enumerate((27, 58, 26, 57, 120, 26, 57, 120), start=15):
+            with self.subTest(length=n):
+                result = run("><" + rows[n]["witness"], value=1, limit=1_000)
+                self.assertEqual((result.status, result.head, result.output),
+                                 ("halted", -1, expected))
 
     def test_small_cascade(self):
         # With two trailing pluses the length-17 construction is small enough to run.
